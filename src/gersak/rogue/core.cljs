@@ -48,36 +48,30 @@
 
 (defn render-app []
   "Main render function - decides which component to show"
-  (let [{:keys [authenticated loading error]} @state/auth-state
+  (let [authenticated? (state/authenticated?)
+        loading? (state/loading?)
         on-callback-page? (= js/window.location.pathname "/callback")]
     (r-utils/cond-render
       ;; If on callback page, show loading (callback handler will redirect)
-      on-callback-page? [login/loading-screen]
+      on-callback-page? (login/loading-screen)
 
       ;; If loading, show loading screen
-      loading [login/loading-screen]
+      loading? (login/loading-screen)
 
       ;; If authenticated, show main app
-      authenticated [app/main-app]
+      authenticated? (app/main-app)
 
       ;; Otherwise show login page
-      :else [login/login-page])))
+      :else (login/login-page))))
 
 (defn mount! []
   "Mount the application to the DOM"
   (when-let [el @root-element]
     (r/render el (render-app))))
 
-(defn setup-watches! []
-  "Setup atom watches to trigger re-renders"
-  ;; Watch auth state changes
-  (r-utils/watch-and-render! state/auth-state ::auth-watch mount!)
-
-  ;; Watch connections changes
-  (r-utils/watch-and-render! state/connections ::connections-watch mount!)
-
-  ;; Watch UI state changes
-  (r-utils/watch-and-render! state/ui-state ::ui-watch mount!))
+(defn setup-watch! []
+  "Setup single atom watch to trigger re-renders"
+  (r-utils/watch-and-render! state/app ::app-watch mount!))
 
 ;; ============================================================================
 ;; Initialization
@@ -87,14 +81,14 @@
   "Initialize authentication on app start"
   (js/console.log "Initializing authentication...")
 
-  ;; Load connections from localStorage
+  ;; Load connections from localStorage into state
   (let [connections (storage/load-connections)]
-    (reset! state/connections connections)
+    (state/set-connections! connections)
 
     ;; Ensure at least one connection exists
     (when (empty? connections)
       (storage/ensure-default-connection!)
-      (reset! state/connections (storage/load-connections))))
+      (state/set-connections! (storage/load-connections))))
 
   ;; If we have a selected connection, try to restore session
   (when-let [conn (storage/get-selected-connection)]
@@ -114,8 +108,8 @@
         ;; Register icons
         (icons/register-icons!)
 
-        ;; Setup state watches
-        (setup-watches!)
+        ;; Setup single watch for entire app state
+        (setup-watch!)
 
         ;; Check if we're on callback page
         (if (= js/window.location.pathname "/callback")

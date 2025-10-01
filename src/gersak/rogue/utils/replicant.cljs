@@ -97,5 +97,5 @@
 
 (defn handle-ty-calendar
   "Extract date from Ty calendar event"
-  [event]
+  [^js event]
   (.. event -detail -date))

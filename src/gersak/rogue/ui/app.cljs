@@ -1,7 +1,7 @@
 (ns gersak.rogue.ui.app
   "Main authenticated application shell"
-  (:require [gersak.rogue.state :as state]
-            [gersak.rogue.auth.oidc :as oidc]))
+  (:require [gersak.rogue.auth.oidc :as oidc]
+            [gersak.rogue.state :as state]))
 
 ;; ============================================================================
 ;; Event Handlers
@@ -17,7 +17,7 @@
 
 (defn header []
   "Application header with user info and logout"
-  (let [{:keys [user]} @state/auth-state
+  (let [user (:user @state/app)
         user-name (or (:name user) (:email user) "User")]
     [:header.ty-elevated.p-4.flex.items-center.justify-between.border-b.ty-border-
      [:div.flex.items-center.gap-4
@@ -33,12 +33,14 @@
        {:flavor "neutral"
         :size "sm"
         :on-click on-logout-click}
-       [:ty-icon {:name "logout" :size "sm"}]
+       [:ty-icon {:name "logout"
+                  :size "sm"}]
        [:span.ml-2 "Logout"]]]]))
 
 (defn content []
   "Main content area"
-  (let [{:keys [user access]} @state/auth-state]
+  (let [user (:user @state/app)
+        access (:access @state/app)]
     [:main.ty-content.p-6.flex-1.overflow-auto
      [:div.max-w-4xl.mx-auto
       [:div.ty-elevated.rounded-lg.p-6.mb-6
@@ -97,7 +99,9 @@
       ;; Next Steps
       [:div.ty-bg-warning-.border.ty-border-warning.rounded-lg.p-6
        [:div.flex.items-start.gap-3
-        [:ty-icon {:name "info" :size "sm" :class "ty-text-warning++ mt-0.5"}]
+        [:ty-icon {:name "info"
+                   :size "sm"
+                   :class "ty-text-warning++ mt-0.5"}]
         [:div.flex-1
          [:h3.ty-text-warning++.font-semibold.mb-2 "Next Steps"]
          [:ul.ty-text-warning.text-sm.space-y-1.list-disc.list-inside
@@ -119,6 +123,6 @@
 (defn main-app []
   "Main application component (shown when authenticated)"
   [:div.ty-canvas.w-full.h-full.flex.flex-col
-   [header]
-   [content]
-   [footer]])
+   (header)
+   (content)
+   (footer)])

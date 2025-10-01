@@ -4,7 +4,8 @@
         org.clojure/clojurescript {:mvn/version "1.11.121"}
         cljs-bean/cljs-bean {:mvn/version "1.9.0"}
         no.cjohansen/replicant {:mvn/version "2025.06.21"}
-        dev.gersak/ty {:mvn/version "0.1.0"}
+        ; dev.gersak/ty {:mvn/version "0.1.0"}
+        dev.gersak/ty {:local/root "/Users/robi/dev/gersak/ty/"}
         dev.gersak/ty-icons {:mvn/version "0.1.0"}}
 
  :aliases

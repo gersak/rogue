@@ -1,188 +1,201 @@
 (ns gersak.rogue.ui.login
   "Login page with connection selector"
-  (:require [gersak.rogue.state :as state]
-            [gersak.rogue.auth.oidc :as oidc]
+  (:require [gersak.rogue.auth.oidc :as oidc]
             [gersak.rogue.auth.storage :as storage]
-            [gersak.rogue.utils.replicant :as r-utils]))
+            [gersak.rogue.state :as state]))
 
 ;; ============================================================================
 ;; Event Handlers
 ;; ============================================================================
 
-(defn on-connection-select [event]
-  "Handle connection selection from dropdown"
-  (let [{:keys [value]} (r-utils/handle-ty-dropdown event)
-        connections (storage/select-connection! value)]
-    (reset! state/connections connections)))
+(defn on-connection-click
+  "Handle clicking on a connection to select it"
+  [id]
+  (fn []
+    (storage/select-connection! id)
+    (swap! state/app assoc :connections (storage/load-connections))))
 
-(defn on-login-click []
+(defn on-login-click
   "Handle login button click"
+  []
   (when-let [conn (storage/get-selected-connection)]
     (oidc/create-user-manager! (:url conn))
     (oidc/setup-events!)
     (oidc/signin-redirect!)))
 
-(defn on-add-connection [event]
+(defn on-add-connection
   "Handle adding a new connection"
+  [event]
   (.preventDefault event)
   (let [form (.-target event)
-        name-input (.querySelector form "input[name=name]")
-        url-input (.querySelector form "input[name=url]")
+        name-input (.querySelector form "ty-input[name=name]")
+        url-input (.querySelector form "ty-input[name=url]")
         name (.-value name-input)
         url (.-value url-input)]
     (when (and (seq name) (seq url))
-      (let [connections (storage/add-connection! name url)]
-        (reset! state/connections connections)
-        (swap! state/ui-state assoc :show-add-connection false)
-        ;; Clear form
-        (set! (.-value name-input) "")
-        (set! (.-value url-input) "")))))
+      (storage/add-connection! name url)
+      (state/set-connections! (storage/load-connections))
+      (state/set-add-form-visible! false)
+      ;; Clear form
+      (set! (.-value name-input) "")
+      (set! (.-value url-input) ""))))
 
-(defn on-remove-connection [id]
+(defn on-remove-connection
   "Handle removing a connection"
+  [id]
   (fn []
-    (let [connections (storage/remove-connection! id)]
-      (reset! state/connections connections))))
+    (storage/remove-connection! id)
+    (state/set-connections! (storage/load-connections))))
 
-(defn toggle-add-form []
+(defn toggle-add-form
   "Toggle the add connection form"
-  (swap! state/ui-state update :show-add-connection not))
+  []
+  (state/toggle-add-form!))
 
 ;; ============================================================================
 ;; Components
 ;; ============================================================================
 
-(defn connection-selector []
-  "Connection dropdown selector"
-  (let [connections @state/connections
-        selected (storage/get-selected-connection)]
-    [:div.mb-6
-     [:ty-dropdown
-      {:label "Select EYWA Backend"
-       :placeholder "Choose a backend..."
-       :value (:id selected)
-       :on-ty-dropdown-change on-connection-select}
-      (for [conn connections]
-        [:ty-dropdown-option
-         {:key (:id conn)
-          :value (:id conn)}
-         (:name conn)])]]))
+;; Removed - using connection-list instead
 
-(defn connection-list []
-  "List of saved connections with remove buttons"
-  (let [connections @state/connections
+(defn connection-list
+  "List of saved connections - click to select"
+  []
+  (let [connections (:connections @state/app)
         selected-id (:id (storage/get-selected-connection))]
-    [:div.mt-4.space-y-2
-     [:h3.ty-text+.text-sm.font-semibold.mb-2 "Saved Connections"]
+    [:div.space-y-3.max-h-80.overflow-y-auto.pr-1
      (if (empty? connections)
-       [:p.ty-text-.text-sm.italic "No connections saved yet"]
-       [:div.space-y-2
-        (for [conn connections]
-          [:div.flex.items-center.justify-between.p-2.rounded.ty-bg-neutral.border.ty-border-
-           {:key (:id conn)
-            :class (when (= (:id conn) selected-id) "ty-border-primary")}
-           [:div
-            [:div.ty-text.font-medium (:name conn)]
-            [:div.ty-text-.text-xs (:url conn)]]
-           [:button.ty-text-danger.p-1.hover:ty-bg-danger-.rounded
-            {:on-click (on-remove-connection (:id conn))
-             :type "button"}
-            [:ty-icon {:name "trash" :size "sm"}]]])])]))
+       [:div.text-center.py-8
+        [:p.ty-text-.text-sm.italic "No connections saved yet"]
+        [:p.ty-text--.text-xs.mt-2 "Click 'New' to add your first connection"]]
+       (for [conn connections]
+         [:div.flex.items-center.justify-between.p-3.rounded.border.ty-border-.cursor-pointer.transition-colors.ty-elevated
+          {:key (:id conn)
+           :class (if (= (:id conn) selected-id)
+                    ["ty-bg-primary" "ty-border-primary"]
+                    ["ty-bg-neutral" "hover:ty-bg-neutral" "hover:ty-border"])
+           :on {:click (on-connection-click (:id conn))}}
+          [:div.flex-1
+           [:div.ty-text.font-medium (:name conn)]
+           [:div.ty-text-.text-xs (:url conn)]]
+          [:button.ty-text-danger--.p-2.hover:ty-bg-danger.rounded.transition-colors
+           {:on {:click (fn [e]
+                          (.stopPropagation e)
+                          ((on-remove-connection (:id conn))))}
+            :type "button"}
+           [:ty-icon {:name "trash"
+                      :size "sm"}]]]))]))
 
-(defn add-connection-form []
-  "Form to add a new connection"
-  (let [show? (:show-add-connection @state/ui-state)]
-    (when show?
-      [:div.mt-4.p-4.ty-elevated.rounded-lg.border.ty-border-
-       [:h3.ty-text+.font-semibold.mb-4 "Add New Connection"]
-       [:form.space-y-4
-        {:on-submit on-add-connection}
-        [:div
-         [:ty-input
-          {:type "text"
-           :name "name"
-           :label "Connection Name"
-           :placeholder "My EYWA Server"
-           :required true}]]
-        [:div
-         [:ty-input
-          {:type "url"
-           :name "url"
-           :label "Server URL"
-           :placeholder "https://eywa.example.com"
-           :required true}]]
-        [:div.flex.gap-2
-         [:ty-button
-          {:type "submit"
-           :flavor "primary"}
-          [:ty-icon {:name "plus" :size "sm"}]
-          [:span.ml-2 "Add Connection"]]
-         [:ty-button
-          {:type "button"
-           :flavor "neutral"
-           :on-click toggle-add-form}
-          "Cancel"]]]])))
+(defn add-connection-modal
+  "Modal for adding a new connection"
+  []
+  [:ty-modal
+   {:open (get-in @state/app [:ui :show-add-connection])
+    :on {:ty-modal-close toggle-add-form}}
+   [:div.ty-elevated.rounded-lg.p-6.max-w-md
+    [:h3.ty-text++.text-xl.font-bold.mb-4 "Add New Connection"]
+    [:form.space-y-4
+     {:on {:submit on-add-connection}}
+     [:div
+      [:ty-input
+       {:type "text"
+        :name "name"
+        :label "Connection Name"
+        :placeholder "My EYWA Server"
+        :required true}]]
+     [:div
+      [:ty-input
+       {:type "url"
+        :name "url"
+        :label "Server URL"
+        :placeholder "https://eywa.example.com"
+        :required true}]]
+     [:div.flex.gap-2.justify-end
+      [:ty-button
+       {:type "button"
+        :flavor "neutral"
+        :on {:click toggle-add-form}}
+       "Cancel"]
+      [:ty-button
+       {:type "submit"
+        :flavor "primary"}
+       [:ty-icon {:name "plus"
+                  :size "sm"}]
+       [:span.ml-2 "Add Connection"]]]]]])
 
-(defn login-button []
+(defn login-button
   "Main login button"
+  []
   (let [selected (storage/get-selected-connection)
-        loading? (:loading @state/auth-state)]
-    [:ty-button
-     {:flavor "primary"
-      :size "lg"
-      :disabled (or (nil? selected) loading?)
-      :class "w-full"
-      :on-click on-login-click}
-     [:ty-icon {:name "login" :size "sm"}]
-     [:span.ml-2
-      (cond
-        loading? "Redirecting..."
-        selected (str "Login to " (:name selected))
-        :else "Select a backend")]]))
+        loading? (state/loading?)]
+    [:div.mt-6.flex.grow
+     [:ty-button.flex.grow
+      {:flavor "primary"
+       :wide true
+       :size "lg"
+       :disabled (or (nil? selected) loading?)
+       :on {:click on-login-click}}
+      [:ty-icon {:name "login"
+                 :slot "start"
+                 :size "sm"}]
+      [:span.ml-2
+       (cond
+         loading? "Redirecting..."
+         selected (str "Login to " (:name selected))
+         :else "Select a backend")]]]))
 
-(defn error-message []
+(defn error-message
   "Display error message if present"
-  (when-let [error (:error @state/auth-state)]
+  []
+  (when-let [error (state/get-auth-error)]
     [:div.ty-bg-danger-.ty-border-danger.border.rounded-lg.p-4.mb-4.flex.items-start.gap-3
-     [:ty-icon {:name "alert-circle" :size "sm" :class "ty-text-danger++ mt-0.5"}]
+     [:ty-icon {:name "alert-circle"
+                :size "sm"
+                :class "ty-text-danger++ mt-0.5"}]
      [:div.flex-1
       [:h4.ty-text-danger++.font-semibold "Authentication Error"]
       [:p.ty-text-danger.text-sm.mt-1 error]]]))
 
-(defn login-page []
+(defn login-page
   "Main login page component"
+  []
   [:div.ty-canvas.w-full.h-full.flex.items-center.justify-center.p-4
-   [:div.ty-elevated.rounded-lg.shadow-lg.max-w-md.w-full.p-8
+   [:div.ty-content.rounded-lg.shadow-lg.max-w-md.w-full.p-8
     [:div.text-center.mb-8
      [:h1.ty-text++.text-3xl.font-bold.mb-2 "EYWA Login"]
      [:p.ty-text-.text-sm "Connect to your EYWA backend"]]
 
-    [error-message]
-    [connection-selector]
-    [login-button]
+    (error-message)
 
-    [:div.mt-6.pt-6.border-t.ty-border-
+    ;; Main connections section
+    [:div.mb-6
      [:div.flex.justify-between.items-center.mb-4
-      [:h3.ty-text+.font-semibold "Connections"]
-      (when-not (:show-add-connection @state/ui-state)
-        [:ty-button
-         {:flavor "neutral"
-          :size "sm"
-          :on-click toggle-add-form}
-         [:ty-icon {:name "plus" :size "sm"}]
-         [:span.ml-2 "Add"]])]
-     [connection-list]
-     [add-connection-form]]]])
+      [:h3.ty-text+.font-semibold "Saved Connections"]
+      [:ty-button
+       {:flavor "neutral"
+        :size "sm"
+        :on {:click toggle-add-form}}
+       [:ty-icon {:name "plus"
+                  :slot "start"
+                  :size "sm"}]
+       [:span "New"]]]
+     (connection-list)]
+
+    (login-button)
+    (add-connection-modal)]])
 
 ;; ============================================================================
 ;; Loading Screen
 ;; ============================================================================
 
-(defn loading-screen []
+(defn loading-screen
   "Loading screen shown during authentication"
+  []
   [:div.ty-canvas.w-full.h-full.flex.items-center.justify-center
    [:div.text-center
     [:div.animate-spin.mb-4.flex.justify-center
-     [:ty-icon {:name "loader" :size "lg" :class "ty-text-primary"}]]
+     [:ty-icon {:name "loader"
+                :size "lg"
+                :class "ty-text-primary"}]]
     [:p.ty-text+.text-lg "Authenticating..."]
     [:p.ty-text-.text-sm.mt-2 "Please wait while we sign you in"]]])

@@ -2,8 +2,8 @@
   "OIDC client wrapper for oidc-client-ts library"
   (:require ["oidc-client-ts" :as oidc]
             [cljs-bean.core :refer [->js]]
-            [gersak.rogue.state :as state]
-            [gersak.rogue.auth.jwt :as jwt]))
+            [gersak.rogue.auth.jwt :as jwt]
+            [gersak.rogue.state :as state]))
 
 ;; ============================================================================
 ;; UserManager Instance
@@ -59,16 +59,16 @@
 (defn signin-redirect!
   "Initiate sign-in redirect flow"
   []
-  (if-let [mgr @user-manager]
+  (if-let [mgr ^js @user-manager]
     (do
-      (state/set-loading! true)
+      ; (state/set-loading! true)
       (.signinRedirect mgr))
     (js/console.error "No UserManager instance. Call create-user-manager! first.")))
 
 (defn signin-silent!
   "Attempt silent sign-in (token refresh)"
   []
-  (when-let [mgr @user-manager]
+  (when-let [mgr ^js @user-manager]
     (-> (.signinSilent mgr)
         (.then (fn [user]
                  (js/console.log "Silent sign-in successful")
@@ -80,29 +80,29 @@
 (defn signout-redirect!
   "Sign out and redirect to logout URL"
   []
-  (when-let [mgr @user-manager]
-    (state/clear-auth!)
+  (when-let [mgr ^js @user-manager]
+    ; (state/clear-auth!)
     (.signoutRedirect mgr)))
 
 (defn handle-callback!
   "Handle OAuth callback after redirect.
    Returns a promise that resolves to the user object."
   []
-  (if-let [mgr @user-manager]
+  (if-let [mgr ^js @user-manager]
     (.signinRedirectCallback mgr)
     (js/Promise.reject "No UserManager instance")))
 
 (defn get-user
   "Get current user from storage. Returns a promise."
   []
-  (if-let [mgr @user-manager]
+  (if-let [mgr ^js @user-manager]
     (.getUser mgr)
     (js/Promise.resolve nil)))
 
 (defn remove-user!
   "Remove user from storage"
   []
-  (when-let [mgr @user-manager]
+  (when-let [mgr ^js @user-manager]
     (.removeUser mgr)))
 
 ;; ============================================================================
@@ -112,44 +112,44 @@
 (defn setup-events!
   "Setup OIDC event listeners for automatic state management"
   []
-  (when-let [mgr @user-manager]
+  (when-let [mgr ^js @user-manager]
     ;; User loaded (includes silent renew)
     (.addUserLoaded
-     (.-events mgr)
-     (fn [user]
-       (js/console.log "OIDC Event: user_loaded")
+      (.-events mgr)
+      (fn [user]
+        (js/console.log "OIDC Event: user_loaded")
         ;; Re-process token on reload
-       (let [{:keys [token profile access]}
-             (jwt/process-user-token user)]
-         (state/set-authenticated! profile token access))))
+        (let [{:keys [token profile access]}
+              (jwt/process-user-token user)]
+          #_(state/set-authenticated! profile token access))))
 
     ;; User unloaded
     (.addUserUnloaded
-     (.-events mgr)
-     (fn []
-       (js/console.log "OIDC Event: user_unloaded")
-       (state/clear-auth!)))
+      (.-events mgr)
+      (fn []
+        (js/console.log "OIDC Event: user_unloaded")
+        #_(state/clear-auth!)))
 
     ;; Access token expiring
     (.addAccessTokenExpiring
-     (.-events mgr)
-     (fn []
-       (js/console.log "OIDC Event: token_expiring")
+      (.-events mgr)
+      (fn []
+        (js/console.log "OIDC Event: token_expiring")
         ;; Silent renew is automatic if configured
-       ))
+        ))
 
     ;; Access token expired
     (.addAccessTokenExpired
-     (.-events mgr)
-     (fn []
-       (js/console.log "OIDC Event: token_expired")
-       (state/set-error! "Session expired. Please log in again.")))
+      (.-events mgr)
+      (fn []
+        (js/console.log "OIDC Event: token_expired")
+        #_(state/set-error! "Session expired. Please log in again.")))
 
     ;; Silent renew error
     (.addSilentRenewError
-     (.-events mgr)
-     (fn [error]
-       (js/console.error "OIDC Event: silent_renew_error" error)))
+      (.-events mgr)
+      (fn [error]
+        (js/console.error "OIDC Event: silent_renew_error" error)))
 
     (js/console.log "OIDC events configured")))
 
@@ -168,5 +168,5 @@
                (if user
                  (let [{:keys [token profile access]}
                        (jwt/process-user-token user)]
-                   (state/set-authenticated! profile token access))
+                   #_(state/set-authenticated! profile token access))
                  (signin-silent!))))))
