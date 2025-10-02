@@ -1,77 +1,82 @@
 (ns gersak.rogue.core
   "Main application entry point"
-  (:require [gersak.rogue.auth.jwt :as jwt]
-            [gersak.rogue.auth.oidc :as oidc]
-            [gersak.rogue.auth.storage :as storage]
-            [gersak.rogue.state :as state]
-            [gersak.rogue.ui.app :as app]
-            [gersak.rogue.ui.icons :as icons]
-            [gersak.rogue.ui.login :as login]
-            [gersak.rogue.utils.replicant :as r-utils]
-            [replicant.dom :as r]))
+  (:require
+    [clojure.string :as str]
+    [gersak.rogue.auth.jwt :as jwt]
+    [gersak.rogue.auth.oidc :as oidc]
+    [gersak.rogue.auth.storage :as storage]
+    [gersak.rogue.state :as state]
+    [gersak.rogue.ui.app :as app]
+    [gersak.rogue.ui.icons :as icons]
+    [gersak.rogue.ui.login :as login]
+    [gersak.rogue.utils.replicant :as r-utils]
+    [replicant.dom :as r]
+    [ty.router :as router]))
 
-;; ============================================================================
-;; Global State
-;; ============================================================================
 
-(defonce root-element (atom nil))
+(goog-define ROUTER_BASE "")
 
 ;; ============================================================================
 ;; OAuth Callback Handling
 ;; ============================================================================
 
-(defn handle-oauth-callback! []
+(defn handle-oauth-callback!
+  []
   "Handle OAuth redirect callback"
-  (when (= js/window.location.pathname "/callback")
-    (js/console.log "Handling OAuth callback...")
+  (when (some (partial = js/window.location.pathname) ["/callback" "/silent-callback"])
+    (js/console.log "🔄 Handling OAuth callback...")
+    (js/console.log "Current URL:" js/window.location.href)
     (state/set-loading! true)
 
     ;; Need to recreate UserManager for callback
-    (when-let [conn (storage/get-selected-connection)]
-      (oidc/create-user-manager! (:url conn))
+    (if-let [conn (storage/get-selected-connection)]
+      (do
+        (js/console.log "📌 Selected connection:" (:url conn))
+        (oidc/create-user-manager! (:url conn))
+        (oidc/setup-events!)
 
-      (-> (oidc/handle-callback!)
-          (.then (fn [user]
-                   (js/console.log "OAuth callback successful, processing user...")
-                   (let [{:keys [token profile access]} (jwt/process-user-token user)]
-                     (state/set-authenticated! profile token access)
-                     (js/console.log "User authenticated, redirecting to home...")
-                     ;; Redirect to root
-                     (set! js/window.location.href "/"))))
-          (.catch (fn [error]
-                    (js/console.error "OAuth callback error:" error)
-                    (state/set-error! (str "Authentication failed: " (.-message error)))))))))
+        (-> (oidc/handle-callback!)
+            (.then (fn [user]
+                     (js/console.log "✅ OAuth callback successful!")
+                     (js/console.log "User object:" user)
+                     (let [{:keys [token profile access]} (jwt/process-user-token user)]
+                       (js/console.log "Token extracted, profile:" profile)
+                       (state/set-authenticated! profile token access)
+                       (js/console.log "State updated, redirecting to home...")
+                       ;; Redirect to root
+                       (router/navigate! ::router/root))))
+            (.catch (fn [error]
+                      (js/console.error "❌ OAuth callback error:" error)
+                      (js/console.error "Error details:" (.-message error))
+                      (state/set-loading! false)
+                      (state/set-error! (str "Authentication failed: " (.-message error)))))))
+      (do
+        (js/console.error "❌ No selected connection found!")
+        (state/set-loading! false)
+        (state/set-error! "No connection configured. Please select a backend.")))))
 
 ;; ============================================================================
 ;; Rendering
 ;; ============================================================================
 
-(defn render-app []
+(defn render-app
   "Main render function - decides which component to show"
-  (let [authenticated? (state/authenticated?)
-        loading? (state/loading?)
-        on-callback-page? (= js/window.location.pathname "/callback")]
-    (r-utils/cond-render
-      ;; If on callback page, show loading (callback handler will redirect)
-      on-callback-page? (login/loading-screen)
+  []
+  (cond
+      ;; If authenticated, show main app
+    (state/authenticated?) (app/main-app)
+
 
       ;; If loading, show loading screen
-      loading? (login/loading-screen)
-
-      ;; If authenticated, show main app
-      authenticated? (app/main-app)
+    (state/loading?) (login/loading-screen)
 
       ;; Otherwise show login page
-      :else (login/login-page))))
+    :else (login/login-page)))
 
-(defn mount! []
+(defn mount!
   "Mount the application to the DOM"
-  (when-let [el @root-element]
-    (r/render el (render-app))))
-
-(defn setup-watch! []
-  "Setup single atom watch to trigger re-renders"
-  (r-utils/watch-and-render! state/app ::app-watch mount!))
+  []
+  (r/render (.getElementById js/document "app") (render-app)))
 
 ;; ============================================================================
 ;; Initialization
@@ -95,38 +100,34 @@
     (js/console.log "Found selected connection, attempting silent auth...")
     (oidc/init! (:url conn))))
 
-(defn init []
+
+(defn ^:dev/after-load init []
   "Main initialization function called by shadow-cljs"
   (js/console.log "🚀 Initializing Rogue OIDC Client...")
+  (icons/register-icons!)
 
-  ;; Get root element
-  (let [el (.getElementById js/document "app")]
-    (if el
-      (do
-        (reset! root-element el)
 
-        ;; Register icons
-        (icons/register-icons!)
+  ;; Setup single watch for entire app state
+  (add-watch state/app ::app-watch
+             (fn [_ _ _ _]
+               (mount!)))
 
-        ;; Setup single watch for entire app state
-        (setup-watch!)
+  (add-watch router/*router* ::router
+             (fn [_ _ _ _]
+               (mount!)))
 
-        ;; Check if we're on callback page
-        (if (= js/window.location.pathname "/callback")
-          (handle-oauth-callback!)
-          (init-auth!))
+  ;; Check if we're on callback page
+  (cond
+    (= js/window.location.pathname "/callback")
+    (handle-oauth-callback!)
+    (= js/window.location.pathname "/silent-callback")
+    (handle-oauth-callback!)
+    ;;
+    (state/authenticated?)
+    nil
+    ;;
+    :else (init-auth!))
 
-        ;; Initial render
-        (mount!)
-
-        (js/console.log "✅ Application initialized successfully"))
-      (js/console.error "❌ Could not find #app element in DOM"))))
-
-;; ============================================================================
-;; Hot Reload Support
-;; ============================================================================
-
-(defn ^:dev/after-load reload []
-  "Called by shadow-cljs on hot reload"
-  (js/console.log "♻️  Hot reloading...")
+  (router/init! (when-not (str/blank? ROUTER_BASE) ROUTER_BASE))
+  ;;
   (mount!))

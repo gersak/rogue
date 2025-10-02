@@ -15,14 +15,15 @@
 ;; Components
 ;; ============================================================================
 
-(defn header []
+(defn header
   "Application header with user info and logout"
+  []
   (let [user (state/get-user)
         user-name (or (:sub user) (:email user) "User")]
     [:header.ty-elevated.p-4.flex.items-center.justify-between.border-b.ty-border-
      [:div.flex.items-center.gap-4
       [:h1.ty-text++.text-xl.font-bold "EYWA Application"]
-      [:span.ty-text-.text-sm (str "Connected to EYWA")]]
+      [:span.ty-text-.text-sm "Connected to EYWA"]]
 
      [:div.flex.items-center.gap-4
       [:div.text-right
@@ -32,13 +33,14 @@
       [:ty-button
        {:flavor "neutral"
         :size "sm"
-        :on-click on-logout-click}
+        :on {:click on-logout-click}}
        [:ty-icon {:name "logout"
                   :size "sm"}]
        [:span.ml-2 "Logout"]]]]))
 
-(defn content []
+(defn content
   "Main content area"
+  []
   (let [user (state/get-user)
         access (state/get-access)]
     [:main.ty-content.p-6.flex-1.overflow-auto
@@ -99,9 +101,9 @@
       ;; Next Steps
       [:div.ty-bg-warning-.border.ty-border-warning.rounded-lg.p-6
        [:div.flex.items-start.gap-3
-        [:ty-icon {:name "info"
-                   :size "sm"
-                   :class "ty-text-warning++ mt-0.5"}]
+        [:ty-icon.ty-text-warning++.mt-0.5
+         {:name "info"
+          :size "sm"}]
         [:div.flex-1
          [:h3.ty-text-warning++.font-semibold.mb-2 "Next Steps"]
          [:ul.ty-text-warning.text-sm.space-y-1.list-disc.list-inside
@@ -110,8 +112,9 @@
           [:li "Make authenticated requests to EYWA backend"]
           [:li "Implement your application features"]]]]]]]))
 
-(defn footer []
+(defn footer
   "Application footer"
+  []
   [:footer.ty-elevated.p-4.border-t.ty-border-.text-center
    [:p.ty-text-.text-sm
     "EYWA Application • "
@@ -120,8 +123,8 @@
       :target "_blank"}
      "Documentation"]]])
 
-(defn main-app []
-  "Main application component (shown when authenticated)"
+(defn main-app
+  []
   [:div.ty-canvas.w-full.h-full.flex.flex-col
    (header)
    (content)

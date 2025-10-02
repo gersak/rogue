@@ -46,26 +46,6 @@
   [condition component]
   (when condition component))
 
-(defn cond-render
-  "Render one of multiple components based on conditions.
-   Similar to cond but for rendering.
-   
-   Usage:
-   (cond-render
-     loading? [loading-spinner]
-     error? [error-message error]
-     :else [main-content])"
-  [& clauses]
-  (loop [remaining clauses]
-    (when (seq remaining)
-      (let [condition (first remaining)
-            component (second remaining)]
-        (if (= condition :else)
-          component
-          (if condition
-            component
-            (recur (drop 2 remaining))))))))
-
 ;; ============================================================================
 ;; Event Handler Helpers
 ;; ============================================================================

@@ -1,9 +1,23 @@
 (ns gersak.rogue.auth.oidc
   "OIDC client wrapper for oidc-client-ts library"
-  (:require ["oidc-client-ts" :as oidc]
+  (:require ["oidc-client-ts" :as oidc :refer [Log InMemoryWebStorage WebStorageStateStore]]
             [cljs-bean.core :refer [->js]]
             [gersak.rogue.auth.jwt :as jwt]
             [gersak.rogue.state :as state]))
+
+;; ============================================================================
+;; Debug Logging
+;; ============================================================================
+
+;; Enable OIDC client debugging (set to false to disable)
+(when true
+  (.setLevel Log (.-DEBUG Log))
+  (.setLogger Log js/console)
+  (js/console.log "🔍 OIDC Debug logging enabled"))
+
+;; ============================================================================
+;; UserManager Instance
+;; ============================================================================
 
 ;; ============================================================================
 ;; UserManager Instance
@@ -17,22 +31,28 @@
 ;; ============================================================================
 
 (def ^:private client-id
-  "EYWA OAuth2 client ID"
   "MUMADPADAKQHSDFDGFAEJZJXUSFJGFOOYTWVAUDEFVPURUOP")
 
 (defn build-config
-  "Build OIDC configuration from connection URL"
+  "Build OIDC configuration from connection URL with in-memory storage"
   [authority-url]
   (let [origin js/window.location.origin]
     #js {:authority authority-url
          :client_id client-id
          :redirect_uri (str origin "/callback")
+         :silent_redirect_uri (str origin "/silent-callback")
          :post_logout_redirect_uri (str origin "/")
          :response_type "code"
          :scope "openid profile roles:uuid groups:uuid permissions super"
-         :automatic_silent_renew true
-         :load_user_info true
-         :silent_redirect_uri (str origin "/silent-callback")}))
+         :loadUserInfo true
+         :extraQueryParams #js {:audience "https://www.blipkit.io"}
+
+         ;; Use in-memory storage for tokens (no persistence)
+         :userStore (WebStorageStateStore. #js {:store (InMemoryWebStorage.)})
+         :redirectMethod "replace"
+
+         ;; Enable automatic silent token renewal via cookie
+         :automaticSilentRenew true}))
 
 ;; ============================================================================
 ;; UserManager Operations
@@ -41,11 +61,13 @@
 (defn create-user-manager!
   "Create and store a new UserManager instance"
   [connection-url]
-  (let [config (build-config connection-url)
-        mgr (oidc/UserManager. config)]
-    (reset! user-manager mgr)
-    (js/console.log "UserManager created for:" connection-url)
-    mgr))
+  (if-let [mgr @user-manager]
+    mgr
+    (let [config (build-config connection-url)
+          mgr (oidc/UserManager. config)]
+      (reset! user-manager mgr)
+      (js/console.log "UserManager created for:" connection-url)
+      mgr)))
 
 (defn get-user-manager
   "Get the current UserManager instance"
@@ -77,19 +99,51 @@
                   (js/console.warn "Silent sign-in failed:" error)
                   nil)))))
 
-(defn signout-redirect!
-  "Sign out and redirect to logout URL"
+(defn try-restore-session!
+  "Attempt to restore session from httpOnly cookie on page load.
+   This is called on app initialization to check if user has an active session."
   []
-  (when-let [mgr ^js @user-manager]
-    (state/clear-auth!)
-    (.signoutRedirect mgr)))
+  (when-not (state/loading?)
+    (when-let [mgr ^js @user-manager]
+      (js/console.log "Attempting to restore session from cookie...")
+      (state/set-loading! true)
+      (-> (.signinSilent mgr)
+          (.then (fn [user]
+                   (js/console.log "✓ Session restored from cookie")
+                   (state/set-loading! false)))
+          (.catch (fn [error]
+                    (js/console.log "✗ No valid session to restore" error)
+                    (state/set-loading! false)
+                    nil))))))
+
+(defn signout-redirect!
+  "Sign out: clear local state, remove user, and redirect to EYWA logout"
+  []
+  (if-let [mgr ^js @user-manager]
+    (do
+      (js/console.log "Logging out...")
+      (state/set-loading! true)
+
+      ;; Remove user from memory storage
+      (.removeUser mgr)
+
+      ;; Clear local state
+      (state/clear-auth!)
+
+      ;; Redirect to EYWA logout (which will invalidate cookie and redirect back)
+      (-> (.signoutRedirect mgr)
+          (.catch (fn [error]
+                    (js/console.error "Logout redirect failed:" error)
+                    (state/set-loading! false)
+                    (state/set-error! "Logout failed. Please try again.")))))
+    (js/console.warn "Cannot logout: No UserManager instance")))
 
 (defn handle-callback!
   "Handle OAuth callback after redirect.
    Returns a promise that resolves to the user object."
   []
   (if-let [mgr ^js @user-manager]
-    (.signinRedirectCallback mgr)
+    (.signinCallback mgr)
     (js/Promise.reject "No UserManager instance")))
 
 (defn get-user
@@ -158,14 +212,9 @@
 ;; ============================================================================
 
 (defn init!
-  "Initialize OIDC with a connection and attempt silent sign-in"
+  "Initialize OIDC with a connection and attempt to restore session from cookie"
   [connection-url]
   (create-user-manager! connection-url)
   (setup-events!)
-  ;; Try to restore session silently
-  (-> (get-user)
-      (.then (fn [user]
-               (if user
-                 (let [{:keys [token profile access]} (jwt/process-user-token user)]
-                   (state/set-authenticated! profile token access))
-                 (signin-silent!))))))
+  ;; Try to restore session via cookie-based silent sign-in
+  (try-restore-session!))
