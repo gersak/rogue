@@ -17,8 +17,8 @@
 
 (defn header []
   "Application header with user info and logout"
-  (let [user (:user @state/app)
-        user-name (or (:name user) (:email user) "User")]
+  (let [user (state/get-user)
+        user-name (or (:sub user) (:email user) "User")]
     [:header.ty-elevated.p-4.flex.items-center.justify-between.border-b.ty-border-
      [:div.flex.items-center.gap-4
       [:h1.ty-text++.text-xl.font-bold "EYWA Application"]
@@ -39,8 +39,8 @@
 
 (defn content []
   "Main content area"
-  (let [user (:user @state/app)
-        access (:access @state/app)]
+  (let [user (state/get-user)
+        access (state/get-access)]
     [:main.ty-content.p-6.flex-1.overflow-auto
      [:div.max-w-4xl.mx-auto
       [:div.ty-elevated.rounded-lg.p-6.mb-6

@@ -24,15 +24,15 @@
   "Build OIDC configuration from connection URL"
   [authority-url]
   (let [origin js/window.location.origin]
-    {:authority authority-url
-     :client-id client-id
-     :redirect-uri (str origin "/callback")
-     :post-logout-redirect-uri (str origin "/")
-     :response-type "code"
-     :scope "openid profile roles:uuid groups:uuid permissions"
-     :automatic-silent-renew true
-     :load-user-info true
-     :silent-redirect-uri (str origin "/silent-callback")}))
+    #js {:authority authority-url
+         :client_id client-id
+         :redirect_uri (str origin "/callback")
+         :post_logout_redirect_uri (str origin "/")
+         :response_type "code"
+         :scope "openid profile roles:uuid groups:uuid permissions super"
+         :automatic_silent_renew true
+         :load_user_info true
+         :silent_redirect_uri (str origin "/silent-callback")}))
 
 ;; ============================================================================
 ;; UserManager Operations
@@ -42,7 +42,7 @@
   "Create and store a new UserManager instance"
   [connection-url]
   (let [config (build-config connection-url)
-        mgr (oidc/UserManager. (->js config))]
+        mgr (oidc/UserManager. config)]
     (reset! user-manager mgr)
     (js/console.log "UserManager created for:" connection-url)
     mgr))
@@ -61,7 +61,7 @@
   []
   (if-let [mgr ^js @user-manager]
     (do
-      ; (state/set-loading! true)
+      (state/set-loading! true)
       (.signinRedirect mgr))
     (js/console.error "No UserManager instance. Call create-user-manager! first.")))
 
@@ -81,7 +81,7 @@
   "Sign out and redirect to logout URL"
   []
   (when-let [mgr ^js @user-manager]
-    ; (state/clear-auth!)
+    (state/clear-auth!)
     (.signoutRedirect mgr)))
 
 (defn handle-callback!
@@ -121,14 +121,14 @@
         ;; Re-process token on reload
         (let [{:keys [token profile access]}
               (jwt/process-user-token user)]
-          #_(state/set-authenticated! profile token access))))
+          (state/set-authenticated! profile token access))))
 
     ;; User unloaded
     (.addUserUnloaded
       (.-events mgr)
       (fn []
         (js/console.log "OIDC Event: user_unloaded")
-        #_(state/clear-auth!)))
+        (state/clear-auth!)))
 
     ;; Access token expiring
     (.addAccessTokenExpiring
@@ -143,7 +143,7 @@
       (.-events mgr)
       (fn []
         (js/console.log "OIDC Event: token_expired")
-        #_(state/set-error! "Session expired. Please log in again.")))
+        (state/set-error! "Session expired. Please log in again.")))
 
     ;; Silent renew error
     (.addSilentRenewError
@@ -166,7 +166,6 @@
   (-> (get-user)
       (.then (fn [user]
                (if user
-                 (let [{:keys [token profile access]}
-                       (jwt/process-user-token user)]
-                   #_(state/set-authenticated! profile token access))
+                 (let [{:keys [token profile access]} (jwt/process-user-token user)]
+                   (state/set-authenticated! profile token access))
                  (signin-silent!))))))

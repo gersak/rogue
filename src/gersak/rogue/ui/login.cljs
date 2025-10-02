@@ -69,16 +69,16 @@
         [:p.ty-text-.text-sm.italic "No connections saved yet"]
         [:p.ty-text--.text-xs.mt-2 "Click 'New' to add your first connection"]]
        (for [conn connections]
-         [:div.flex.items-center.justify-between.p-3.rounded.border.ty-border-.cursor-pointer.transition-colors.ty-elevated
+         [:div.flex.items-center.justify-between.p-3.rounded.border.ty-border-.cursor-pointer.transition-colors
           {:key (:id conn)
            :class (if (= (:id conn) selected-id)
                     ["ty-bg-primary" "ty-border-primary"]
-                    ["ty-bg-neutral" "hover:ty-bg-neutral" "hover:ty-border"])
+                    ["ty-elevated" "hover:ty-border"])
            :on {:click (on-connection-click (:id conn))}}
           [:div.flex-1
            [:div.ty-text.font-medium (:name conn)]
            [:div.ty-text-.text-xs (:url conn)]]
-          [:button.ty-text-danger--.p-2.hover:ty-bg-danger.rounded.transition-colors
+          [:button.ty-text-danger--.p-2.hover:ty-bg-danger.hover:ty-text-danger+.rounded.transition-colors.rounded-lg
            {:on {:click (fn [e]
                           (.stopPropagation e)
                           ((on-remove-connection (:id conn))))}

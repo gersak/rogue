@@ -1,6 +1,8 @@
 (ns gersak.rogue.auth.jwt
   "JWT token decoding and access extraction"
-  (:require ["jwt-decode" :as jwt-decode]))
+  (:require
+    ["jwt-decode" :refer [jwtDecode]]
+    [cljs-bean.core :refer [->clj]]))
 
 ;; ============================================================================
 ;; Token Decoding
@@ -10,7 +12,7 @@
   "Decode a JWT token. Returns decoded map or nil on error."
   [token]
   (try
-    (js->clj (jwt-decode token) :keywordize-keys true)
+    (->clj (jwtDecode token) :keywordize-keys true)
     (catch :default e
       (js/console.error "Failed to decode JWT:" e)
       nil)))
@@ -22,13 +24,14 @@
   (when decoded
     {:permissions (set (:permissions decoded []))
      :roles (set (map #(uuid %) (:roles decoded [])))
+     :groups (set (map #(uuid %) (:groups decoded [])))
      :super (boolean (:super decoded false))}))
 
 (defn extract-user-profile
   "Extract user profile from OIDC user object"
   [user]
   (when user
-    (js->clj (.-profile user) :keywordize-keys true)))
+    (->clj (.-profile user) :keywordize-keys true)))
 
 (defn process-user-token
   "Process OIDC user object, extract token and access data.
