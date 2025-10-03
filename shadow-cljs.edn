@@ -3,4 +3,4 @@
  :deps true
  :builds {:dev {:target :browser
                 :output-dir "public/js"
-                :modules {:main {:init-fn gersak.rogue.demo.core/init}}}}}
+                :modules {:main {:init-fn rogue.demo.core/init}}}}}

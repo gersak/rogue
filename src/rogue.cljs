@@ -1,9 +1,9 @@
-(ns gersak.rogue
+(ns rogue
   "Entry point for the Rogue library.
    Public API for EYWA authentication."
   (:require
-   [gersak.rogue.auth.oidc :as oidc]
-   [gersak.rogue.auth.jwt :as jwt]))
+   [rogue.auth.oidc :as oidc]
+   [rogue.auth.jwt :as jwt]))
 
 ;; Re-export public API
 (def init! oidc/init!)

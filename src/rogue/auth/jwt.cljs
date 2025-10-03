@@ -1,8 +1,8 @@
-(ns gersak.rogue.auth.jwt
+(ns rogue.auth.jwt
   "JWT token decoding and access extraction"
   (:require
-    ["jwt-decode" :refer [jwtDecode]]
-    [cljs-bean.core :refer [->clj]]))
+   ["jwt-decode" :refer [jwtDecode]]
+   [cljs-bean.core :refer [->clj]]))
 
 ;; ============================================================================
 ;; Token Decoding
