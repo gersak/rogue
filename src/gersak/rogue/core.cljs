@@ -9,7 +9,6 @@
     [gersak.rogue.ui.app :as app]
     [gersak.rogue.ui.icons :as icons]
     [gersak.rogue.ui.login :as login]
-    [gersak.rogue.utils.replicant :as r-utils]
     [replicant.dom :as r]
     [ty.router :as router]))
 
