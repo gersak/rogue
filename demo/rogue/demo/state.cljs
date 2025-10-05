@@ -13,6 +13,18 @@
                 :authenticated false ; Is user authenticated?
                 :error nil} ; Error message if auth failed
 
+         :graphql {:loading false ; Is GraphQL request in progress?
+                   :result nil ; Last GraphQL result
+                   :error nil} ; Last GraphQL error
+         
+         :settings {:show-modal false ; Is settings modal open?
+                    :loading false ; Is settings loading/saving?
+                    :active-tab :profile ; Active tab (:profile, :security, :preferences)
+                    :form-data {} ; Current form data
+                    :original-data {} ; Original data (for cancel)
+                    :errors {} ; Validation errors
+                    :success nil} ; Success message
+
          :connections [] ; List of saved EYWA backend connections
 
          :ui {:show-add-connection false
@@ -76,10 +88,141 @@
   []
   (get-in @app [:auth :user]))
 
+(defn get-token
+  "Get current user token"
+  []
+  (get-in @app [:auth :token]))
+
 (defn get-access
   "Get current access control data"
   []
   (get-in @app [:auth :access]))
+
+;; =============================================================================
+;; GraphQL Helper Functions
+;; =============================================================================
+
+(defn set-graphql-loading!
+  "Set GraphQL loading state"
+  [loading?]
+  (swap! app assoc-in [:graphql :loading] loading?))
+
+(defn set-graphql-result!
+  "Set GraphQL result"
+  [result]
+  (swap! app update :graphql merge
+         {:result result
+          :loading false
+          :error nil}))
+
+(defn set-graphql-error!
+  "Set GraphQL error"
+  [error]
+  (swap! app update :graphql merge
+         {:error error
+          :loading false}))
+
+(defn clear-graphql!
+  "Clear GraphQL state"
+  []
+  (swap! app assoc :graphql
+         {:loading false
+          :result nil
+          :error nil}))
+
+(defn graphql-loading?
+  "Check if GraphQL request is in progress"
+  []
+  (get-in @app [:graphql :loading]))
+
+(defn get-graphql-result
+  "Get last GraphQL result"
+  []
+  (get-in @app [:graphql :result]))
+
+(defn get-graphql-error
+  "Get last GraphQL error"
+  []
+  (get-in @app [:graphql :error]))
+
+;; =============================================================================
+;; Settings Helper Functions
+;; =============================================================================
+
+(defn show-settings-modal!
+  "Open settings modal"
+  []
+  (swap! app assoc-in [:settings :show-modal] true))
+
+(defn hide-settings-modal!
+  "Close settings modal"
+  []
+  (swap! app update :settings merge
+         {:show-modal false
+          :form-data {}
+          :original-data {}
+          :errors {}
+          :success nil}))
+
+(defn set-settings-tab!
+  "Set active settings tab"
+  [tab]
+  (swap! app assoc-in [:settings :active-tab] tab))
+
+(defn set-settings-form-data!
+  "Set settings form data"
+  [data]
+  (swap! app assoc-in [:settings :form-data] data))
+
+(defn set-settings-original-data!
+  "Set original settings data (for cancel)"
+  [data]
+  (swap! app assoc-in [:settings :original-data] data))
+
+(defn set-settings-loading!
+  "Set settings loading state"
+  [loading?]
+  (swap! app assoc-in [:settings :loading] loading?))
+
+(defn set-settings-errors!
+  "Set settings validation errors"
+  [errors]
+  (swap! app assoc-in [:settings :errors] errors))
+
+(defn set-settings-success!
+  "Set settings success message"
+  [message]
+  (swap! app assoc-in [:settings :success] message))
+
+(defn get-settings-modal-open?
+  "Check if settings modal is open"
+  []
+  (get-in @app [:settings :show-modal]))
+
+(defn get-settings-active-tab
+  "Get active settings tab"
+  []
+  (get-in @app [:settings :active-tab]))
+
+(defn get-settings-form-data
+  "Get settings form data"
+  []
+  (get-in @app [:settings :form-data]))
+
+(defn get-settings-errors
+  "Get settings validation errors"
+  []
+  (get-in @app [:settings :errors]))
+
+(defn get-settings-loading?
+  "Check if settings is loading"
+  []
+  (get-in @app [:settings :loading]))
+
+(defn get-settings-success
+  "Get settings success message"
+  []
+  (get-in @app [:settings :success]))
 
 ;; =============================================================================
 ;; Connection Helper Functions

@@ -1,7 +1,8 @@
 (ns rogue.demo.ui.app
   "Main authenticated application shell"
   (:require [rogue.demo.auth :as auth]
-            [rogue.demo.state :as state]))
+            [rogue.demo.state :as state]
+            [rogue.demo.ui.settings :as settings]))
 
 ;; ============================================================================
 ;; Event Handlers
@@ -12,6 +13,11 @@
   []
   (auth/signout!))
 
+(defn on-settings-click
+  "Open settings modal"
+  []
+  (settings/on-open-settings))
+
 ;; ============================================================================
 ;; Components
 ;; ============================================================================
@@ -20,17 +26,26 @@
   "Application header with user info and logout"
   []
   (let [user (state/get-user)
-        user-name (or (:sub user) (:email user) "User")]
+        user-name (or (:name user) (:sub user) (:email user) "User")]
     [:header.ty-elevated.p-4.flex.items-center.justify-between.border-b.ty-border-
      [:div.flex.items-center.gap-4
       [:h1.ty-text++.text-xl.font-bold "EYWA Application"]
       [:span.ty-text-.text-sm "Connected to EYWA"]]
 
-     [:div.flex.items-center.gap-4
+     [:div.flex.items-center.gap-3
       [:div.text-right
        [:div.ty-text.font-medium user-name]
        [:div.ty-text-.text-xs "Authenticated"]]
 
+      ;; Settings button
+      [:ty-button
+       {:flavor "neutral"
+        :size "sm"
+        :on {:click on-settings-click}}
+       [:ty-icon {:name "settings"
+                  :size "sm"}]]
+
+      ;; Logout button
       [:ty-button
        {:flavor "neutral"
         :size "sm"
@@ -129,4 +144,6 @@
   [:div.ty-canvas.w-full.h-full.flex.flex-col
    (header)
    (content)
-   (footer)])
+   (footer)
+   ;; Settings modal
+   (settings/settings-modal)])

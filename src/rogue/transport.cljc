@@ -39,7 +39,7 @@
     headers))
 
 #?(:cljs
-   (defn fetch-graphql
+   (defn query!
      "Execute a GraphQL request using browser fetch API.
       
       Options:
@@ -79,6 +79,7 @@
                                  (close! ch)))
                         (.catch (fn [^js error]
                                   (put! ch {:ok false
+                                            :status (.-status response)
                                             :error (.-message error)})
                                   (close! ch))))))
            (.catch (fn [^js error]
@@ -88,22 +89,13 @@
        ch)))
 
 #?(:clj
-   (defn fetch-graphql
+   (defn query!
      "Execute a GraphQL request (JVM implementation).
       Uses clj-http or similar HTTP client."
      [{:keys [query variables operation-name token headers endpoint]}]
      ;; TODO: Implement JVM HTTP client
      (throw (ex-info "JVM GraphQL fetch not implemented yet" {}))))
 
-(defn query!
-  "Execute a GraphQL query with automatic token management.
-   
-   Example:
-     (query! {:query (gql/queries [{:query :searchUser
-                                     :selection {:euuid nil :name nil}}])
-              :token (jwt/extract-access @state)})"
-  [opts]
-  (fetch-graphql opts))
 
 (defn mutate!
   "Execute a GraphQL mutation with automatic variable handling.
@@ -118,55 +110,13 @@
                  :variables variables
                  :token (jwt/extract-access @state)}))"
   [{:keys [query variables token]
+    :or {token *token*}
     :as opts}]
-  (fetch-graphql (assoc opts
-                   :query query
-                   :variables variables
-                   :token token)))
-
-;; Helper to extract data from response
-(defn extract-data
-  "Extract data from GraphQL response, handling errors.
-   
-   Returns:
-     {:ok true :data {...}} or {:ok false :errors [...]}"
-  [response]
-  (if (:ok response)
-    (let [{:keys [data errors]} (:data response)]
-      (if errors
-        {:ok false
-         :errors errors}
-        {:ok true
-         :data data}))
-    {:ok false
-     :error (:error response)}))
-
-;; Convenience macro for query execution
-#?(:cljs
-   (defn execute-query
-     "Execute a query and return a promise-like channel.
-      
-      Example:
-        (go
-          (let [result (<! (execute-query
-                             (gql/queries [{:query :getUser
-                                            :args {:id \"123\"}
-                                            :selection {:name nil}}])
-                             {:token token}))]
-            (when (:ok result)
-              (println (:data result)))))"
-     ([query-fn] (execute-query query-fn {}))
-     ([query-fn {:keys [token variables operation-name]}]
-      (let [ch (chan)]
-        (go
-          (let [query (if (string? query-fn) query-fn (query-fn))
-                result (<! (fetch-graphql {:query query
-                                           :variables variables
-                                           :operation-name operation-name
-                                           :token token}))]
-            (>! ch (extract-data result))
-            (close! ch)))
-        ch))))
+  (query!
+    (assoc opts
+      :query query
+      :variables variables
+      :token token)))
 
 ;; Error handling helpers
 (defn graphql-error?

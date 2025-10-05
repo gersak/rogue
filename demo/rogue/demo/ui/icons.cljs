@@ -25,6 +25,7 @@
                "trash" lucide/trash-2
                "plus" lucide/plus
                "check" lucide/check
+               "lock" lucide/lock
 
                ;; UI
                "chevron-down" lucide/chevron-down

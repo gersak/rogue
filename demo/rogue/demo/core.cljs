@@ -1,16 +1,16 @@
 (ns rogue.demo.core
   "Main application entry point for demo app"
   (:require
-   [clojure.string :as str]
-   [rogue.demo.auth :as auth]
-   [rogue.demo.state :as state]
-   [rogue.demo.storage :as storage]
-   [rogue.demo.ui.app :as app]
-   [rogue.demo.ui.icons :as icons]
-   [rogue.demo.ui.login :as login]
-   [replicant.dom :as r]
-   [ty.components]
-   [ty.router :as router]))
+    [clojure.string :as str]
+    [replicant.dom :as r]
+    [rogue.demo.auth :as auth]
+    [rogue.demo.state :as state]
+    [rogue.demo.storage :as storage]
+    [rogue.demo.ui.app :as app]
+    [rogue.demo.ui.icons :as icons]
+    [rogue.demo.ui.login :as login]
+    [ty.components]
+    [ty.router :as router]))
 
 (goog-define ROUTER_BASE "")
 

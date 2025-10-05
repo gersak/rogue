@@ -3,8 +3,8 @@
    
    This adapter bridges the callback-based rogue.auth.oidc library
    to the demo application's state management."
-  (:require [rogue.auth.oidc :as oidc]
-            [rogue.auth.jwt :as jwt]
+  (:require [rogue.auth.jwt :as jwt]
+            [rogue.auth.oidc :as oidc]
             [rogue.demo.state :as state]))
 
 ;; ============================================================================
@@ -60,16 +60,17 @@
    This function configures OIDC with EYWA-specific defaults and connects
    the callbacks to the demo application state."
   [connection-url]
+  (swap! state/app assoc :url connection-url)
   (oidc/init!
-   {:authority-url connection-url
-    :client-id default-client-id
-    :scopes default-scopes
-    :extra-query-params {:audience default-audience}
-    :storage-type :memory
-    :automatic-silent-renew? true
-    :silent-request-timeout 2000
-    :enable-debug? true}
-   callbacks))
+    {:authority-url connection-url
+     :client-id default-client-id
+     :scopes default-scopes
+     :extra-query-params {:audience default-audience}
+     :storage-type :memory
+     :automatic-silent-renew? true
+     :silent-request-timeout 2000
+     :enable-debug? true}
+    callbacks))
 
 (defn signin!
   "Initiate sign-in flow"
