@@ -1,16 +1,17 @@
 (ns rogue.demo.core
   "Main application entry point for demo app"
   (:require
-    [clojure.string :as str]
-    [replicant.dom :as r]
-    [rogue.demo.auth :as auth]
-    [rogue.demo.state :as state]
-    [rogue.demo.storage :as storage]
-    [rogue.demo.ui.app :as app]
-    [rogue.demo.ui.icons :as icons]
-    [rogue.demo.ui.login :as login]
-    [ty.components]
-    [ty.router :as router]))
+   [clojure.string :as str]
+   [replicant.dom :as r]
+   [rogue.demo.auth :as auth]
+   [rogue.demo.app :as app]
+   [rogue.demo.connections :as connections]
+   [rogue.demo.storage :as storage]
+   [rogue.demo.ui.app :as ui-app]
+   [rogue.demo.ui.icons :as icons]
+   [rogue.demo.ui.login :as login]
+   [ty.components]
+   [ty.router :as router]))
 
 (goog-define ROUTER_BASE "")
 
@@ -40,11 +41,11 @@
             (.catch (fn [error]
                       (js/console.error "❌ OAuth callback error:" error)
                       (js/console.error "Error details:" (.-message error))
-                      (state/set-error! (str "Authentication failed: " (.-message error)))))))
+                      (app/write ::auth/error {:error (str "Authentication failed: " (.-message error))})))))
       (do
         (js/console.error "❌ No selected connection found!")
-        (state/set-loading! false)
-        (state/set-error! "No connection configured. Please select a backend.")))))
+        (auth/set-loading! false)
+        (app/write ::auth/error {:error "No connection configured. Please select a backend."})))))
 
 ;; ============================================================================
 ;; Rendering
@@ -54,13 +55,13 @@
   "Main render function - decides which component to show"
   []
   (cond
-      ;; If authenticated, show main app
-    (state/authenticated?) (app/main-app)
+    ;; If authenticated, show main app
+    (auth/authenticated?) (ui-app/main-app)
 
-;; If loading, show loading screen
-    (state/loading?) (login/loading-screen)
+    ;; If loading, show loading screen
+    (auth/loading?) (login/loading-screen)
 
-      ;; Otherwise show login page
+    ;; Otherwise show login page
     :else (login/login-page)))
 
 (defn mount!
@@ -79,12 +80,12 @@
 
   ;; Load connections from localStorage into state
   (let [connections (storage/load-connections)]
-    (state/set-connections! connections)
+    (connections/set-connections! connections)
 
     ;; Ensure at least one connection exists
     (when (empty? connections)
       (storage/ensure-default-connection!)
-      (state/set-connections! (storage/load-connections))))
+      (connections/set-connections! (storage/load-connections))))
 
   ;; If we have a selected connection, try to restore session
   (when-let [conn (storage/get-selected-connection)]
@@ -98,7 +99,7 @@
   (icons/register-icons!)
 
 ;; Setup single watch for entire app state
-  (add-watch state/app ::app-watch
+  (add-watch app/state ::app-watch
              (fn [_ _ _ _]
                (mount!)))
 
@@ -113,7 +114,7 @@
     (= js/window.location.pathname "/silent-callback")
     (handle-oauth-callback!)
     ;;
-    (state/authenticated?)
+    (auth/authenticated?)
     nil
     ;;
     :else (init-auth!))

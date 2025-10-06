@@ -2,7 +2,9 @@
   "Login page with connection selector"
   (:require [rogue.demo.auth :as auth]
             [rogue.demo.storage :as storage]
-            [rogue.demo.state :as state]))
+            [rogue.demo.app :as app]
+            [rogue.demo.connections :as connections]
+            [rogue.demo.ui :as ui]))
 
 ;; ============================================================================
 ;; Event Handlers
@@ -13,7 +15,7 @@
   [id]
   (fn []
     (storage/select-connection! id)
-    (swap! state/app assoc :connections (storage/load-connections))))
+    (swap! app/state assoc :connections (storage/load-connections))))
 
 (defn on-login-click
   "Handle login button click"
@@ -33,8 +35,8 @@
         url (.-value url-input)]
     (when (and (seq name) (seq url))
       (storage/add-connection! name url)
-      (state/set-connections! (storage/load-connections))
-      (state/set-add-form-visible! false)
+      (connections/set-connections! (storage/load-connections))
+      (ui/set-add-form-visible! false)
       ;; Clear form
       (set! (.-value name-input) "")
       (set! (.-value url-input) ""))))
@@ -44,12 +46,12 @@
   [id]
   (fn []
     (storage/remove-connection! id)
-    (state/set-connections! (storage/load-connections))))
+    (connections/set-connections! (storage/load-connections))))
 
 (defn toggle-add-form
   "Toggle the add connection form"
   []
-  (state/toggle-add-form!))
+  (ui/toggle-add-form!))
 
 ;; ============================================================================
 ;; Components
@@ -60,7 +62,7 @@
 (defn connection-list
   "List of saved connections - click to select"
   []
-  (let [connections (:connections @state/app)
+  (let [connections (:connections @app/state)
         selected-id (:id (storage/get-selected-connection))]
     [:div.space-y-3.max-h-80.overflow-y-auto.pr-1
      (if (empty? connections)
@@ -89,7 +91,7 @@
   "Modal for adding a new connection"
   []
   [:ty-modal
-   {:open (get-in @state/app [:ui :show-add-connection])
+   {:open (get-in @app/state [:ui :show-add-connection])
     :on {:ty-modal-close toggle-add-form}}
    [:div.ty-elevated.rounded-lg.p-6.max-w-md
     [:h3.ty-text++.text-xl.font-bold.mb-4 "Add New Connection"]
@@ -126,7 +128,7 @@
   "Main login button"
   []
   (let [selected (storage/get-selected-connection)
-        loading? (state/loading?)]
+        loading? (auth/loading?)]
     [:div.mt-6.flex.grow
      [:ty-button.flex.grow
       {:flavor "primary"
@@ -146,11 +148,11 @@
 (defn error-message
   "Display error message if present"
   []
-  (when-let [error (state/get-auth-error)]
+  (when-let [error (auth/get-error)]
     [:div.ty-bg-danger-.ty-border-danger.border.rounded-lg.p-4.mb-4.flex.items-start.gap-3
-     [:ty-icon {:name "alert-circle"
-                :size "sm"
-                :class "ty-text-danger++ mt-0.5"}]
+     [:ty-icon.ty-text-danger++.mt-0.5
+      {:name "alert-circle"
+       :size "sm"}]
      [:div.flex-1
       [:h4.ty-text-danger++.font-semibold "Authentication Error"]
       [:p.ty-text-danger.text-sm.mt-1 error]]]))
@@ -193,8 +195,8 @@
   [:div.ty-canvas.w-full.h-full.flex.items-center.justify-center
    [:div.text-center
     [:div.animate-spin.mb-4.flex.justify-center
-     [:ty-icon {:name "loader"
-                :size "lg"
-                :class "ty-text-primary"}]]
+     [:ty-icon.ty-text-primary
+      {:name "loader"
+       :size "lg"}]]
     [:p.ty-text+.text-lg "Authenticating..."]
     [:p.ty-text-.text-sm.mt-2 "Please wait while we sign you in"]]])

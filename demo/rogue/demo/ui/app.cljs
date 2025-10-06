@@ -1,7 +1,7 @@
 (ns rogue.demo.ui.app
   "Main authenticated application shell"
   (:require [rogue.demo.auth :as auth]
-            [rogue.demo.state :as state]
+            [rogue.demo.app :as state]
             [rogue.demo.ui.settings :as settings]))
 
 ;; ============================================================================
@@ -25,7 +25,7 @@
 (defn header
   "Application header with user info and logout"
   []
-  (let [user (state/get-user)
+  (let [user (auth/get-user)
         user-name (or (:name user) (:sub user) (:email user) "User")]
     [:header.ty-elevated.p-4.flex.items-center.justify-between.border-b.ty-border-
      [:div.flex.items-center.gap-4
@@ -57,8 +57,8 @@
 (defn content
   "Main content area"
   []
-  (let [user (state/get-user)
-        access (state/get-access)]
+  (let [user (auth/get-user)
+        access (auth/get-access)]
     [:main.ty-content.p-6.flex-1.overflow-auto
      [:div.max-w-4xl.mx-auto
       [:div.ty-elevated.rounded-lg.p-6.mb-6
