@@ -214,9 +214,8 @@
                               :data {:new_password ""
                                      :confirm_password ""}
                               :touched #{})})
-          (js/setTimeout
-            #(app/write ::password-form {:update-fn (fn [f] (assoc f :success? false))})
-            3000))
+          (app/write ::password-form {:update-fn (fn [f] (assoc f :success? false))})
+          (app/write ::password-modal {:open? false}))
         (app/write ::password-form {:update-fn #(assoc-in % [:errors :new_password] "Failed to change password")})))))
 
 ;; ============================================================================

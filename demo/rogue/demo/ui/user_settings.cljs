@@ -111,7 +111,7 @@
         [:ty-button
          {:flavor "secondary"
           :wide "true"
-          :on {:click (fn [_] (app/write :rogue.demo.user-settings/password-modal {:open? true}))}}
+          :on {:click (fn [_] (app/write ::settings/password-modal {:open? true}))}}
          [:ty-icon {:name "lock"
                     :slot "start"
                     :size "sm"}]
@@ -255,7 +255,7 @@
 (defn requirement-row
   "Individual password requirement row with checkmark/error state"
   [{:keys [text ok? error?]}]
-  [:div.flex.items-center.gap-2.py-1
+  [:div.flex.items-center.gap-2.py-1.text-xs
    [:ty-icon
     {:name (cond ok? "check-circle" error? "x-circle" :else "circle")
      :size "sm"
@@ -276,7 +276,7 @@
   (let [{form-data :data} (app/read ::settings/password-form)
         {:keys [new_password confirm_password]} form-data
         has-content? (not (empty? new_password))]
-    [:div.ty-bg-neutral-.border.ty-border-.rounded-lg.p-4.space-y-2
+    [:div.border.ty-border.rounded-lg.p-4.mt-8
      [:h4.ty-text+.font-semibold.text-sm.mb-2 "Password Requirements"]
      (requirement-row {:text "Minimum 8 characters"
                        :ok? (settings/has-min-length? new_password)
@@ -297,7 +297,8 @@
   []
   (let [{:keys [errors touched saving? success?]
          form-data :data} (app/read ::settings/password-form)]
-    [:div.ty-floating.rounded-lg.w-full.max-w-md
+    [:div.ty-floating.rounded-lg.max-w-md
+     {:style {:width "360px"}}
      ;; Header
      [:div.flex.items-center.justify-between.p-6.border-b.ty-border-
       [:div.flex.items-center.gap-2
