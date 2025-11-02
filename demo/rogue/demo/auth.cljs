@@ -125,7 +125,7 @@
      :storage-type :memory
      :automatic-silent-renew? true
      :silent-request-timeout 2000
-     :enable-debug? true}
+     :enable-debug? false}
     callbacks))
 
 (defn signin!

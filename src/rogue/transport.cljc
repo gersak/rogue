@@ -120,11 +120,7 @@
   [{:keys [query variables token]
     :or {token *token*}
     :as opts}]
-  (query!
-    (assoc opts
-      :query query
-      :variables variables
-      :token token)))
+  (query! (assoc opts :token token)))
 
 ;; Error handling helpers
 (defn graphql-error?

@@ -26,104 +26,87 @@
 ;; State Path Helpers
 ;; ============================================================================
 
-(defn- path
-  "Helper to build paths into the :user-settings namespace"
-  [& ks]
-  (into [:user-settings] ks))
-
 ;; ============================================================================
-;; Modal State Getters
+;; Read Methods - Query User Settings State
 ;; ============================================================================
 
-(defn modal-open? []
-  (get-in @app/state (path :modal-open?)))
+(defmethod app/read ::modal-open? [_ _]
+  (get-in @app/state [:user-settings :modal-open?]))
+
+(defmethod app/read ::password-modal-open? [_ _]
+  (get-in @app/state [:user-settings :password-modal-open?]))
+
+(defmethod app/read ::loading? [_ _]
+  (get-in @app/state [:user-settings :loading?]))
+
+(defmethod app/read ::error [_ _]
+  (get-in @app/state [:user-settings :error]))
+
+(defmethod app/read ::current-tab [_ _]
+  (get-in @app/state [:user-settings :current-tab]))
+
+(defmethod app/read ::user [_ _]
+  (get-in @app/state [:user-settings :user]))
+
+(defmethod app/read ::profile-form [_ _]
+  (get-in @app/state [:user-settings :profile-form]))
+
+(defmethod app/read ::password-form [_ _]
+  (get-in @app/state [:user-settings :password-form]))
 
 ;; ============================================================================
-;; State Getters
+;; Write Methods - Update User Settings State
 ;; ============================================================================
 
-(defn loading? []
-  (get-in @app/state (path :loading?)))
+(defmethod app/write ::modal [_ {:keys [open?]}]
+  (swap! app/state assoc-in [:user-settings :modal-open?] open?))
 
-(defn get-error []
-  (get-in @app/state (path :error)))
+(defmethod app/write ::password-modal [_ {:keys [open?]}]
+  (swap! app/state assoc-in [:user-settings :password-modal-open?] open?))
 
-(defn get-current-tab []
-  (get-in @app/state (path :current-tab)))
+(defmethod app/write ::loading [_ {:keys [loading?]}]
+  (swap! app/state assoc-in [:user-settings :loading?] loading?))
 
-(defn get-user []
-  (get-in @app/state (path :user)))
+(defmethod app/write ::error [_ {:keys [error]}]
+  (swap! app/state assoc-in [:user-settings :error] error))
 
-(defn get-profile-form []
-  (get-in @app/state (path :profile-form)))
+(defmethod app/write ::current-tab [_ {:keys [tab]}]
+  (swap! app/state assoc-in [:user-settings :current-tab] tab))
 
-(defn get-password-form []
-  (get-in @app/state (path :password-form)))
+(defmethod app/write ::user [_ {:keys [user]}]
+  (swap! app/state assoc-in [:user-settings :user] user))
 
-(defn password-modal-open? []
-  (get-in @app/state (path :password-modal-open?)))
+(defmethod app/write ::profile-form [_ {:keys [update-fn]}]
+  (swap! app/state update-in [:user-settings :profile-form] update-fn))
 
-(declare reset-state!)
+(defmethod app/write ::password-form [_ {:keys [update-fn]}]
+  (swap! app/state update-in [:user-settings :password-form] update-fn))
 
-;; ============================================================================
-;; Modal State Setters
-;; ============================================================================
-
-(defn show-modal! []
-  (swap! app/state assoc-in (path :modal-open?) true))
-
-(defn hide-modal! []
-  (swap! app/state assoc-in (path :modal-open?) false)
-  (reset-state!))
-
-(defn show-password-modal! []
-  (swap! app/state assoc-in (path :password-modal-open?) true))
-
-(declare update-password-form!)
-
-(defn hide-password-modal! []
-  (swap! app/state assoc-in (path :password-modal-open?) false)
-  ;; Reset password form when closing
-  (update-password-form!
-    (fn [_] {:data {:current_password ""
-                    :new_password ""
-                    :confirm_password ""}
-             :errors {}
-             :touched #{}
-             :saving? false
-             :success? false})))
-
-;; ============================================================================
-;; State Setters
-;; ============================================================================
-
-(defn set-loading! [loading?]
-  (swap! app/state assoc-in (path :loading?) loading?))
-
-(defn set-error! [error]
-  (swap! app/state assoc-in (path :error) error))
-
-(defn set-current-tab! [tab]
-  (swap! app/state assoc-in (path :current-tab) tab))
-
-(defn set-user! [user]
-  (swap! app/state assoc-in (path :user) user))
-
-(defn update-profile-form! [f]
-  (swap! app/state update-in (path :profile-form) f))
-
-(defn update-password-form! [f]
-  (swap! app/state update-in (path :password-form) f))
-
-;; ============================================================================
-;; GraphQL Queries
-;; ============================================================================
+(defn reset-state!
+  "Reset state when closing modal."
+  []
+  (app/write ::profile-form
+             {:update-fn
+              (fn [_] {:data {}
+                       :errors {}
+                       :touched #{}
+                       :saving? false
+                       :success? false})})
+  (app/write ::password-form
+             {:update-fn
+              (fn [_] {:data {:current_password ""
+                              :new_password ""
+                              :confirm_password ""}
+                       :errors {}
+                       :touched #{}
+                       :saving? false
+                       :success? false})}))
 
 (defn fetch-current-user!
   "Fetch current user profile data including person_info, roles, and groups."
   []
-  (set-loading! true)
-  (set-error! nil)
+  (app/write ::loading {:loading? true})
+  (app/write ::error {:error nil})
   (go
     (try
       (let [user-name (:sub (auth/get-user))
@@ -153,105 +136,69 @@
                                                  :active nil}}]}}])
             response (<! (transport/query! {:query query-str}))]
         (if-not (instance? js/Error response)
-          (let [user-data (get-in response [:data :getUser])
-                person-info (first (:person_info user-data))]
-            (println response)
-            (set-loading! false)
-            (set-user! user-data)
-              ;; Initialize profile form with user data
-            (update-profile-form!
-              (fn [form]
-                (assoc form
-                  :data (merge {:username (:name user-data)} person-info)
-                  :errors {}
-                  :touched #{}
-                  :saving? false
-                  :success? false))))
+          (let [{{{person-info :person_info
+                   :as user-data} :getUser} :data} response]
+            (app/write ::loading {:loading? false})
+            (app/write ::user {:user user-data})
+            ;; Initialize profile form with user data
+            (app/write ::profile-form
+                       {:update-fn
+                        (fn [form]
+                          (assoc form
+                            :data (merge {:username (:name user-data)} person-info)
+                            :errors {}
+                            :touched #{}
+                            :saving? false
+                            :success? false))}))
           (do
-            (set-loading! false)
-            (set-error! (str "Failed to fetch user: " (:error response))))))
+            (app/write ::loading {:loading? false})
+            (app/write ::error {:error (str "Failed to fetch user: " (:error response))}))))
       (catch js/Error e
         (js/console.error "Error fetching user:" e)
-        (set-loading! false)
-        (set-error! (.-message e))))))
+        (app/write ::loading {:loading? false})
+        (app/write ::error {:error (.-message e)})))))
 
 (defn update-user-profile!
   "Update user profile information (username and person info)."
-  [profile-data]
-  (update-profile-form! #(assoc % :saving? true :success? false))
-
+  []
+  (app/write ::profile-form {:update-fn #(assoc % :saving? true :success? false)})
   (go
-    (try
-      (let [user (get-user)
-            user-name (:sid user)
-            person-info-euuid (get-in user [:person_info 0 :euuid])
-
-              ;; Update User entity (username)
-            user-mutation (graphql/mutations
-                            [{:mutation :stackUser
-                              :args {:name user-name}
-                              :variables {:data {:name (:username profile-data)}}
-                              :types {:data :UserInput}
-                              :selection {:euuid nil
-                                          :name nil}}])
-            user-response (<! (transport/mutate! {:query (:query user-mutation)
-                                                  :variables (:variables user-mutation)}))]
-
-        (if (:ok user-response)
-          (do
-              ;; Update Person Info entity
-            (if person-info-euuid
-                ;; Update existing
-              (let [person-mutation (graphql/mutations
-                                      [{:mutation :slicePersonInfo
-                                        :args {:euuid person-info-euuid}
-                                        :variables {:data {:given_name (:given_name profile-data)
-                                                           :family_name (:family_name profile-data)
-                                                           :email (:email profile-data)
-                                                           :phone_number (:phone_number profile-data)}}
-                                        :types {:data :PersonInfoInput}
-                                        :selection {:euuid nil}}])
-                    person-response (<! (transport/mutate! {:query (:query person-mutation)
-                                                            :variables (:variables person-mutation)}))]
-                (if (:ok person-response)
-                  (do
-                    (update-profile-form! #(assoc % :saving? false :success? true))
-                    (fetch-current-user!)
-                    (js/setTimeout #(update-profile-form! (fn [f] (assoc f :success? false))) 3000))
-                  (update-profile-form! #(assoc-in % [:errors :general] "Failed to update profile info"))))
-
-                ;; Create new
-              (let [person-mutation (graphql/mutations
-                                      [{:mutation :stackPersonInfo
-                                        :variables {:data {:given_name (:given_name profile-data)
-                                                           :family_name (:family_name profile-data)
-                                                           :email (:email profile-data)
-                                                           :phone_number (:phone_number profile-data)
-                                                           :user user-name}}
-                                        :types {:data :PersonInfoInput}
-                                        :selection {:euuid nil}}])
-                    person-response (<! (transport/mutate! {:query (:query person-mutation)
-                                                            :variables (:variables person-mutation)}))]
-                (if (:ok person-response)
-                  (do
-                    (update-profile-form! #(assoc % :saving? false :success? true))
-                    (fetch-current-user!)
-                    (js/setTimeout #(update-profile-form! (fn [f] (assoc f :success? false))) 3000))
-                  (update-profile-form! #(assoc-in % [:errors :general] "Failed to create profile info"))))))
-          (update-profile-form! #(assoc-in % [:errors :general] "Failed to update username"))))
-      (catch js/Error e
-        (js/console.error "Error updating profile:" e)
-        (update-profile-form! #(assoc % :saving? false))
-        (update-profile-form! #(assoc-in % [:errors :general] (.-message e)))))))
+    (let [{euuid :euuid
+           :as user} (app/read ::user nil)
+          {profile-data :data} (app/read ::profile-form nil)
+            ;; Update User entity (username)
+          user-mutation (graphql/mutations
+                          [{:mutation :stackUser
+                            :variables {:data
+                                        (merge
+                                          {:euuid euuid
+                                           :name (or (not-empty (:username profile-data)) (:name user))}
+                                          {:person_info (select-keys
+                                                          profile-data
+                                                          [:given_name
+                                                           :family_name
+                                                           :email
+                                                           :phone_number])})}
+                            :types {:data :UserInput}
+                            :selection {:euuid nil
+                                        :name nil}}])
+          mutation-promise (transport/mutate! user-mutation)
+          user-response (<! mutation-promise)]
+      (if-not (instance? js/Error user-response)
+        (do
+          (app/write ::profile-form {:update-fn #(assoc % :saving? false :success? true)})
+          (app/write ::modal {:open? false})
+          (reset-state!))
+        (app/write ::profile-form {:update-fn #(assoc-in % [:errors :general] "Failed to update user data!")})))))
 
 (defn change-password!
   "Change user password."
   [current-password new-password]
-  (update-password-form! #(assoc % :saving? true :success? false))
+  (app/write ::password-form {:update-fn #(assoc % :saving? true :success? false)})
 
   (go
     (try
-      (let [user (get-user)
+      (let [user (app/read ::user {})
             user-euuid (:euuid user)
             mutation (graphql/mutations
                        [{:mutation :sliceUser
@@ -264,18 +211,19 @@
 
         (if (:ok response)
           (do
-            (update-password-form!
-              #(assoc % :saving? false :success? true
-                      :data {:current_password ""
-                             :new_password ""
-                             :confirm_password ""}
-                      :touched #{}))
-            (js/setTimeout #(update-password-form! (fn [f] (assoc f :success? false))) 3000))
-          (update-password-form! #(assoc-in % [:errors :current_password] "Failed to change password"))))
+            (app/write ::password-form
+                       {:update-fn
+                        #(assoc % :saving? false :success? true
+                                :data {:current_password ""
+                                       :new_password ""
+                                       :confirm_password ""}
+                                :touched #{})})
+            (js/setTimeout #(app/write ::password-form {:update-fn (fn [f] (assoc f :success? false))}) 3000))
+          (app/write ::password-form {:update-fn #(assoc-in % [:errors :current_password] "Failed to change password")})))
       (catch js/Error e
         (js/console.error "Error changing password:" e)
-        (update-password-form! #(assoc % :saving? false))
-        (update-password-form! #(assoc-in % [:errors :current_password] (.-message e)))))))
+        (app/write ::password-form {:update-fn #(assoc % :saving? false)})
+        (app/write ::password-form {:update-fn #(assoc-in % [:errors :current_password] (.-message e))})))))
 
 ;; ============================================================================
 ;; Validation
@@ -321,16 +269,17 @@
 
 (defn handle-tab-change [^js event]
   (let [active-id (-> event .-detail .-activeId)]
-    (set-current-tab! active-id)))
+    (app/write ::current-tab {:tab active-id})))
 
 (defn handle-profile-field-change [field]
   (fn [event]
     (let [value (-> event .-detail .-value)]
-      (update-profile-form!
-        (fn [form]
-          (-> form
-              (assoc-in [:data field] value)
-              (update :touched conj field))))
+      (app/write ::profile-form
+                 {:update-fn
+                  (fn [form]
+                    (-> form
+                        (assoc-in [:data field] value)
+                        (update :touched conj field)))})
 
       ;; Validate field
       (let [validation-fn (case field
@@ -339,58 +288,54 @@
                             (constantly nil))
             error (validation-fn value)]
         (if error
-          (update-profile-form! #(assoc-in % [:errors field] error))
-          (update-profile-form! #(update % :errors dissoc field)))))))
+          (app/write ::profile-form {:update-fn #(assoc-in % [:errors field] error)})
+          (app/write ::profile-form {:update-fn #(update % :errors dissoc field)}))))))
 
 (defn handle-profile-submit [event]
   (.preventDefault event)
-  (let [form (get-profile-form)
-        form-data (:data form)
-        errors (validate-profile-form form-data)]
-
-      ;; Mark all fields as touched
-    (update-profile-form!
-      #(assoc % :touched #{:username :given_name :family_name :email :phone_number}))
+  (let [{:keys [data]} (app/read ::profile-form)
+        errors (validate-profile-form data)]
 
     (if (empty? errors)
-      (update-user-profile! form-data)
-      (update-profile-form! #(assoc % :errors errors)))))
+      (update-user-profile!)
+      (app/write ::profile-form {:update-fn #(assoc % :errors errors)}))))
 
 (defn handle-password-field-change [field]
   (fn [event]
     (let [value (-> event .-detail .-value)]
-      (update-password-form!
-        (fn [form]
-          (-> form
-              (assoc-in [:data field] value)
-              (update :touched conj field))))
+      (app/write ::password-form
+                 {:update-fn
+                  (fn [form]
+                    (-> form
+                        (assoc-in [:data field] value)
+                        (update :touched conj field)))})
 
       ;; Validate field
-      (let [password-form (get-password-form)
+      (let [password-form (app/read ::password-form {})
             all-data (assoc (:data password-form) field value)
             errors (validate-password-form all-data)
             field-error (get errors field)]
         (if field-error
-          (update-password-form! #(assoc-in % [:errors field] field-error))
-          (update-password-form! #(update % :errors dissoc field)))))))
+          (app/write ::password-form {:update-fn #(assoc-in % [:errors field] field-error)})
+          (app/write ::password-form {:update-fn #(update % :errors dissoc field)}))))))
 
 (defn handle-password-submit [event]
   (.preventDefault event)
-  (let [form (get-password-form)
+  (let [form (app/read ::password-form {})
         form-data (:data form)
         errors (validate-password-form form-data)]
 
     ;; Mark all fields as touched
-    (update-password-form!
-      #(assoc % :touched #{:current_password :new_password :confirm_password}))
+    (app/write ::password-form
+               {:update-fn #(assoc % :touched #{:current_password :new_password :confirm_password})})
 
     (if (empty? errors)
       (do
         (change-password! (:current_password form-data)
                           (:new_password form-data))
         ;; Close modal after successful password change
-        (js/setTimeout hide-password-modal! 3000))
-      (update-password-form! #(assoc % :errors errors)))))
+        (js/setTimeout #(app/write ::password-modal {:open? false}) 3000))
+      (app/write ::password-form {:update-fn #(assoc % :errors errors)}))))
 
 ;; ============================================================================
 ;; Public API
@@ -401,20 +346,4 @@
   []
   (fetch-current-user!))
 
-(defn reset-state!
-  "Reset state when closing modal."
-  []
-  (update-profile-form!
-    (fn [_] {:data {}
-             :errors {}
-             :touched #{}
-             :saving? false
-             :success? false}))
-  (update-password-form!
-    (fn [_] {:data {:current_password ""
-                    :new_password ""
-                    :confirm_password ""}
-             :errors {}
-             :touched #{}
-             :saving? false
-             :success? false})))
+

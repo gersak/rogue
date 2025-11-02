@@ -53,7 +53,9 @@
 
 (defmulti read
   "Read from application state."
-  (fn [key _args] key))
+  (fn
+    ([key] key)
+    ([key _] key)))
 
 (defmulti write
   "Write to application state."

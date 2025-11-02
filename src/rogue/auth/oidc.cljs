@@ -81,7 +81,6 @@
   "Create and store UserManager instance (internal)"
   [config]
   (let [mgr (oidc/UserManager. (build-config config))]
-    (.log js/console "CONFIG: " (build-config config))
     (reset! user-manager mgr)
     (js/console.log "✓ UserManager created for:" (:authority-url config))
     mgr))
@@ -100,35 +99,35 @@
   []
   (when-let [mgr ^js @user-manager]
     (.addUserLoaded
-     (.-events mgr)
-     (fn [user]
-       (js/console.log "OIDC Event: user_loaded")
-       (let [{:keys [token profile access]} (jwt/process-user-token user)]
-         (invoke-required-callback :on-authenticated user token access))))
+      (.-events mgr)
+      (fn [user]
+        (js/console.log "OIDC Event: user_loaded")
+        (let [{:keys [token profile access]} (jwt/process-user-token user)]
+          (invoke-required-callback :on-authenticated user token access))))
 
     (.addUserUnloaded
-     (.-events mgr)
-     (fn []
-       (js/console.log "OIDC Event: user_unloaded")
-       (invoke-required-callback :on-unauthenticated)))
+      (.-events mgr)
+      (fn []
+        (js/console.log "OIDC Event: user_unloaded")
+        (invoke-required-callback :on-unauthenticated)))
 
     (.addAccessTokenExpiring
-     (.-events mgr)
-     (fn []
-       (js/console.log "OIDC Event: token_expiring")
-       (invoke-callback :on-token-expiring)))
+      (.-events mgr)
+      (fn []
+        (js/console.log "OIDC Event: token_expiring")
+        (invoke-callback :on-token-expiring)))
 
     (.addAccessTokenExpired
-     (.-events mgr)
-     (fn []
-       (js/console.log "OIDC Event: token_expired")
-       (invoke-required-callback :on-error "Session expired. Please log in again.")))
+      (.-events mgr)
+      (fn []
+        (js/console.log "OIDC Event: token_expired")
+        (invoke-required-callback :on-error "Session expired. Please log in again.")))
 
     (.addSilentRenewError
-     (.-events mgr)
-     (fn [error]
-       (js/console.error "OIDC Event: silent_renew_error" error)
-       (invoke-callback :on-silent-renew-error error)))
+      (.-events mgr)
+      (fn [error]
+        (js/console.error "OIDC Event: silent_renew_error" error)
+        (invoke-callback :on-silent-renew-error error)))
 
     (js/console.log "✓ OIDC event listeners configured")))
 

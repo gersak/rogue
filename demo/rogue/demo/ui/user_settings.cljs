@@ -16,13 +16,13 @@
   "Open settings modal and load user data"
   []
   (let [user (auth/get-user)]
-    (swap! app/state assoc-in [:settings :show-modal] true)
+    (app/write ::settings/modal {:open? true})
     (settings/init!)))
 
 (defn on-close-settings
   "Close settings modal and discard changes"
   []
-  (swap! app/state assoc-in [:settings :show-modal] false)
+  (app/write ::settings/modal {:open? false})
   (settings/reset-state!))
 
 ;; ============================================================================
@@ -32,11 +32,9 @@
 (defn profile-tab
   "Profile settings tab content - username and person info"
   []
-  (let [form-data (:data (settings/get-profile-form))
-        errors (:errors (settings/get-profile-form))
-        touched (:touched (settings/get-profile-form))
-        loading? (settings/loading?)
-        saving? (:saving? (settings/get-profile-form))]
+  (let [{form-data :data
+         :keys [errors touched saving?]} (app/read ::settings/profile-form nil)
+        loading? (app/read ::settings/loading? nil)]
     [:div.p-6
 
      ;; Constrained width container
@@ -56,7 +54,7 @@
           :disabled (or loading? saving?)
           :placeholder "johndoe"
           :error (when (touched :username) (get errors :username))
-          :on {:ty-input-change (settings/handle-profile-field-change :username)}}]]
+          :on {:input (settings/handle-profile-field-change :username)}}]]
 
        ;; Email (Person Info)
        [:div
@@ -68,7 +66,7 @@
           :disabled (or loading? saving?)
           :placeholder "john.doe@example.com"
           :error (when (touched :email) (get errors :email))
-          :on {:ty-input-change (settings/handle-profile-field-change :email)}}]]
+          :on {:change (settings/handle-profile-field-change :email)}}]]
 
        ;; Given Name (Person Info)
        [:div
@@ -79,7 +77,7 @@
           :value (:given_name form-data "")
           :disabled (or loading? saving?)
           :placeholder "John"
-          :on {:ty-input-change (settings/handle-profile-field-change :given_name)}}]]
+          :on {:input (settings/handle-profile-field-change :given_name)}}]]
 
        ;; Family Name (Person Info)
        [:div
@@ -90,7 +88,7 @@
           :value (:family_name form-data "")
           :disabled (or loading? saving?)
           :placeholder "Doe"
-          :on {:ty-input-change (settings/handle-profile-field-change :family_name)}}]]
+          :on {:input (settings/handle-profile-field-change :family_name)}}]]
 
        ;; Phone Number (Person Info) - spans both columns
        [:div.col-span-2
@@ -102,21 +100,22 @@
           :value (:phone_number form-data "")
           :disabled (or loading? saving?)
           :placeholder "+1 (555) 123-4567"
-          :on {:ty-input-change (settings/handle-profile-field-change :phone_number)}}]]]
+          :on {:input (settings/handle-profile-field-change :phone_number)}}]]]
 
       ;; Password section - separated with border
       [:div.border-t.ty-border-.pt-6.mt-6
-       [:div.flex.items-center.justify-between
+       [:div.flex.flex-col.gap-2
         [:div
          [:h3.ty-text+.font-semibold.mb-1 "Password"]
          [:p.ty-text-.text-sm "Update your password to keep your account secure"]]
         [:ty-button
          {:flavor "secondary"
-          :on {:click (fn [_] (settings/show-password-modal!))}}
-         [:div.flex.items-center.gap-2
-          [:ty-icon {:name "lock"
-                     :size "sm"}]
-          "Change Password"]]]]
+          :wide "true"
+          :on {:click (fn [_] (app/write :rogue.demo.user-settings/password-modal {:open? true}))}}
+         [:ty-icon {:name "lock"
+                    :slot "start"
+                    :size "sm"}]
+         "Change Password"]]]
 
       ;; General error (if any)
       (when-let [error (get errors :general)]
@@ -130,10 +129,11 @@
 (defn roles-groups-tab
   "Roles & Groups tab content - read-only display"
   []
-  (let [user (settings/get-user)
+  (let [{:keys [roles groups]
+         :as user} (app/read ::settings/user)
         roles (:roles user)
         groups (:groups user)
-        loading? (settings/loading?)]
+        loading? (app/read ::settings/loading?)]
     [:div.p-6
 
      (if loading?
@@ -251,11 +251,8 @@
 (defn password-modal-content
   "Password change modal content"
   []
-  (let [form-data (:data (settings/get-password-form))
-        errors (:errors (settings/get-password-form))
-        touched (:touched (settings/get-password-form))
-        saving? (:saving? (settings/get-password-form))
-        success? (:success? (settings/get-password-form))]
+  (let [{:keys [errors touched saving? success?]
+         :as form-data} (app/read ::settings/password-form)]
     [:div.ty-floating.rounded-lg.w-full.max-w-md
      ;; Header
      [:div.flex.items-center.justify-between.p-6.border-b.ty-border-
@@ -265,7 +262,7 @@
          :size "md"}]
        [:h2.ty-text++.text-xl.font-bold "Change Password"]]
       [:button.ty-text-.hover:ty-text.rounded.p-1
-       {:on {:click (fn [_] (settings/hide-password-modal!))}}
+       {:on {:click (fn [_] (app/write ::settings/password-modal {:open? false}))}}
        [:ty-icon {:name "x"
                   :size "sm"}]]]
 
@@ -293,7 +290,7 @@
           :disabled saving?
           :placeholder "Enter current password"
           :error (when (touched :current_password) (get errors :current_password))
-          :on {:ty-input-change (settings/handle-password-field-change :current_password)}}]]
+          :on {:input (settings/handle-password-field-change :current_password)}}]]
 
        ;; New Password
        [:div
@@ -306,7 +303,7 @@
           :disabled saving?
           :placeholder "Enter new password"
           :error (when (touched :new_password) (get errors :new_password))
-          :on {:ty-input-change (settings/handle-password-field-change :new_password)}}]]
+          :on {:input (settings/handle-password-field-change :new_password)}}]]
 
        ;; Confirm Password
        [:div
@@ -318,7 +315,7 @@
           :disabled saving?
           :placeholder "Confirm new password"
           :error (when (touched :confirm_password) (get errors :confirm_password))
-          :on {:ty-input-change (settings/handle-password-field-change :confirm_password)}}]]]
+          :on {:input (settings/handle-password-field-change :confirm_password)}}]]]
 
       ;; Security tips
       [:div.ty-bg-warning-.border.ty-border-warning.rounded-lg.p-4.mt-6
@@ -339,7 +336,7 @@
       [:ty-button
        {:flavor "neutral"
         :disabled saving?
-        :on {:click (fn [_] (settings/hide-password-modal!))}}
+        :on {:click #(app/write ::settings/password-modal {:open? false})}}
        "Cancel"]
       [:ty-button
        {:flavor "primary"
@@ -350,10 +347,10 @@
 (defn password-modal
   "Password change modal component using ty-modal"
   []
-  (when (settings/password-modal-open?)
+  (when (app/read ::settings/password-modal-open? nil)
     [:ty-modal
      {:open true
-      :on {:close (fn [_] (settings/hide-password-modal!))}}
+      :on {:close #(app/write ::settings/password-modal {:open? false})}}
      (password-modal-content)]))
 
 ;; ============================================================================
@@ -363,9 +360,8 @@
 (defn modal-footer
   "Modal footer with Save and Cancel buttons"
   []
-  (let [active-tab (settings/get-current-tab)
-        profile-saving? (:saving? (settings/get-profile-form))
-        token (auth/get-token)]
+  (let [active-tab (app/read ::settings/current-tab)
+        profile-saving? (:saving? (app/read ::settings/profile-form))]
     [:div.flex.items-center.justify-end.gap-3.p-6.border-t.ty-border-.flex-shrink-0
 
      ;; Cancel button - always visible
@@ -388,9 +384,9 @@
 (defn modal-content
   "Main modal content with ty-tabs component"
   []
-  (let [active-tab (settings/get-current-tab)
-        loading? (settings/loading?)
-        profile-success? (:success? (settings/get-profile-form))]
+  (let [active-tab (app/read ::settings/current-tab)
+        loading? (app/read ::settings/loading?)
+        profile-success? (:success? (app/read ::settings/profile-form))]
     [:div.ty-floating.rounded-lg.w-full.max-w-5xl.flex.flex-col
      {:style {:max-height "90vh"}}
      ;; Header - no close button
@@ -453,7 +449,7 @@
 (defn settings-modal
   "User settings modal component using ty-modal"
   []
-  (let [show? (get-in @app/state [:settings :show-modal])]
+  (let [show? (app/read ::settings/modal-open? nil)]
     (when show?
       (list
         ;; Main settings modal
