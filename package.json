@@ -5,8 +5,7 @@
   "main": "index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "npx shadow-cljs -A:dev watch dev",
-    "dev:css": "
+    "dev": "npx shadow-cljs -A:dev watch dev"
   },
   "keywords": [
   ],

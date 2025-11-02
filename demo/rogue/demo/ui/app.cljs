@@ -1,8 +1,8 @@
 (ns rogue.demo.ui.app
   "Main authenticated application shell"
-  (:require [rogue.demo.auth :as auth]
-            [rogue.demo.app :as state]
-            [rogue.demo.ui.settings :as settings]))
+  (:require [rogue.demo.app :as state]
+            [rogue.demo.auth :as auth]
+            [rogue.demo.ui.user-settings :as settings]))
 
 ;; ============================================================================
 ;; Event Handlers

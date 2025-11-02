@@ -71,20 +71,28 @@
                     (-> (.json response)
                         (.then (fn [^js json]
                                  (if (.-ok response)
-                                   (put! ch {:ok true
-                                             :data (->clj json :keywordize-keys true)})
-                                   (put! ch {:ok false
-                                             :status (.-status response)
-                                             :error (->clj json :keywordize-keys true)}))
+                                   (put! ch (->clj json :keywordize-keys true))
+                                   (put! ch (ex-info
+                                              "Error processing GraphQL query"
+                                              {:query query
+                                               :variables variables
+                                               :status (.-status response)
+                                               :error (->clj json :keywordize-keys true)})))
                                  (close! ch)))
                         (.catch (fn [^js error]
-                                  (put! ch {:ok false
-                                            :status (.-status response)
-                                            :error (.-message error)})
+                                  (put! ch (ex-info
+                                             "Error processing GraphQL query"
+                                             {:query query
+                                              :variables variables
+                                              :status (.-status response)
+                                              :error (.-message error)}))
                                   (close! ch))))))
            (.catch (fn [^js error]
-                     (put! ch {:ok false
-                               :error (.-message error)})
+                     (put! ch (ex-info
+                                "Error processing GraphQL query"
+                                {:query query
+                                 :variables variables
+                                 :error (.-message error)}))
                      (close! ch))))
        ch)))
 

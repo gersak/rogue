@@ -3,9 +3,11 @@
    
    This is a PURE UI namespace - all state and backend logic
    is in rogue.demo.user-settings namespace."
-  (:require [rogue.demo.app :as app]
-            [rogue.demo.auth :as auth]
-            [rogue.demo.user-settings :as settings]))
+  (:require
+    [rogue.demo.app :as app]
+    [rogue.demo.auth :as auth]
+    [rogue.demo.user-settings :as settings]))
+
 
 ;; ============================================================================
 ;; Event Handlers (delegates to settings namespace)
@@ -299,8 +301,8 @@
          :on {:click (fn [e]
                        (.preventDefault e)
                        (if (= active-tab "profile")
-                         ((settings/handle-profile-submit token) e)
-                         ((settings/handle-password-submit token) e)))}}
+                         (settings/handle-profile-submit e)
+                         (settings/handle-password-submit e)))}}
         (cond
           profile-saving? "Saving..."
           password-saving? "Changing..."
@@ -382,8 +384,5 @@
     (when show?
       [:ty-modal
        {:open true
-        :on {:ty-modal-close (fn [_] (on-close-settings))}
-        :replicant/on-mount (fn [_]
-                              (.log js/console "RENDERING SETTINGS MODALLLLLL")
-                              #_(settings/init!))}
+        :on {:close (fn [_] (on-close-settings))}}
        (modal-content)])))

@@ -1,17 +1,17 @@
 (ns rogue.demo.core
   "Main application entry point for demo app"
   (:require
-   [clojure.string :as str]
-   [replicant.dom :as r]
-   [rogue.demo.auth :as auth]
-   [rogue.demo.app :as app]
-   [rogue.demo.connections :as connections]
-   [rogue.demo.storage :as storage]
-   [rogue.demo.ui.app :as ui-app]
-   [rogue.demo.ui.icons :as icons]
-   [rogue.demo.ui.login :as login]
-   [ty.components]
-   [ty.router :as router]))
+    [clojure.string :as str]
+    [replicant.dom :as r]
+    [rogue.demo.app :as app]
+    [rogue.demo.auth :as auth]
+    [rogue.demo.connections :as connections]
+    [rogue.demo.storage :as storage]
+    [rogue.demo.ui.app :as ui-app]
+    [rogue.demo.ui.icons :as icons]
+    [rogue.demo.ui.login :as login]
+    [rogue.transport :as transport]
+    [ty.router :as router]))
 
 (goog-define ROUTER_BASE "")
 
@@ -96,7 +96,6 @@
 (defn ^:dev/after-load init []
   "Main initialization function called by shadow-cljs"
   (js/console.log "🚀 Initializing Rogue OIDC Client...")
-  (icons/register-icons!)
 
 ;; Setup single watch for entire app state
   (add-watch app/state ::app-watch
