@@ -94,8 +94,7 @@
                        :success? false})})
   (app/write ::password-form
              {:update-fn
-              (fn [_] {:data {:current_password ""
-                              :new_password ""
+              (fn [_] {:data {:new_password ""
                               :confirm_password ""}
                        :errors {}
                        :touched #{}
@@ -192,38 +191,33 @@
         (app/write ::profile-form {:update-fn #(assoc-in % [:errors :general] "Failed to update user data!")})))))
 
 (defn change-password!
-  "Change user password."
-  [current-password new-password]
+  "Change user password - simplified without current password verification."
+  [new-password]
   (app/write ::password-form {:update-fn #(assoc % :saving? true :success? false)})
 
   (go
-    (try
-      (let [user (app/read ::user {})
-            user-euuid (:euuid user)
-            mutation (graphql/mutations
-                       [{:mutation :sliceUser
-                         :args {:euuid user-euuid}
-                         :variables {:data {:password new-password}}
-                         :types {:data :UserInput}
-                         :selection {:euuid nil}}])
-            response (<! (transport/mutate! {:query (:query mutation)
-                                             :variables (:variables mutation)}))]
-
-        (if (:ok response)
-          (do
-            (app/write ::password-form
-                       {:update-fn
-                        #(assoc % :saving? false :success? true
-                                :data {:current_password ""
-                                       :new_password ""
-                                       :confirm_password ""}
-                                :touched #{})})
-            (js/setTimeout #(app/write ::password-form {:update-fn (fn [f] (assoc f :success? false))}) 3000))
-          (app/write ::password-form {:update-fn #(assoc-in % [:errors :current_password] "Failed to change password")})))
-      (catch js/Error e
-        (js/console.error "Error changing password:" e)
-        (app/write ::password-form {:update-fn #(assoc % :saving? false)})
-        (app/write ::password-form {:update-fn #(assoc-in % [:errors :current_password] (.-message e))})))))
+    (let [user (app/read ::user {})
+          user-euuid (:euuid user)
+          mutation (graphql/mutations
+                     [{:mutation :stackUser
+                       :variables {:data {:euuid user-euuid
+                                          :password new-password}}
+                       :types {:data :UserInput}
+                       :selection {:euuid nil}}])
+          response (<! (transport/mutate! {:query (:query mutation)
+                                           :variables (:variables mutation)}))]
+      (if-not (instance? js/Error response)
+        (do
+          (app/write ::password-form
+                     {:update-fn
+                      #(assoc % :saving? false :success? true
+                              :data {:new_password ""
+                                     :confirm_password ""}
+                              :touched #{})})
+          (js/setTimeout
+            #(app/write ::password-form {:update-fn (fn [f] (assoc f :success? false))})
+            3000))
+        (app/write ::password-form {:update-fn #(assoc-in % [:errors :new_password] "Failed to change password")})))))
 
 ;; ============================================================================
 ;; Validation
@@ -248,6 +242,35 @@
     (< (count password) 8) "Password must be at least 8 characters"
     :else nil))
 
+(defn has-min-length? [password]
+  "Check if password has minimum 8 characters"
+  (and (not (empty? password))
+       (>= (count password) 8)))
+
+(defn has-uppercase? [password]
+  "Check if password contains at least one uppercase letter"
+  (and (not (empty? password))
+       (boolean (re-find #"[A-Z]" password))))
+
+(defn has-digit? [password]
+  "Check if password contains at least one digit"
+  (and (not (empty? password))
+       (boolean (re-find #"[0-9]" password))))
+
+(defn passwords-match? [password confirm-password]
+  "Check if new password and confirmation match"
+  (and (not (empty? password))
+       (not (empty? confirm-password))
+       (= password confirm-password)))
+
+(defn password-requirements-met? [form-data]
+  "Check if all password requirements are satisfied"
+  (let [{:keys [new_password confirm_password]} form-data]
+    (and (has-min-length? new_password)
+         (has-uppercase? new_password)
+         (has-digit? new_password)
+         (passwords-match? new_password confirm_password))))
+
 (defn validate-profile-form [form-data]
   (into {}
         (filter second
@@ -255,12 +278,14 @@
                  :email (validate-email (:email form-data))})))
 
 (defn validate-password-form [form-data]
+  "Validate password form - simplified without current_password"
   (into {}
         (filter second
-                {:current_password (validate-password (:current_password form-data))
-                 :new_password (validate-password (:new_password form-data))
-                 :confirm_password (when (not= (:new_password form-data)
-                                               (:confirm_password form-data))
+                {:new_password (when (not (has-min-length? (:new_password form-data)))
+                                 "Password must meet requirements")
+                 :confirm_password (when (not (passwords-match?
+                                                (:new_password form-data)
+                                                (:confirm_password form-data)))
                                      "Passwords do not match")})))
 
 ;; ============================================================================
@@ -324,17 +349,8 @@
   (let [form (app/read ::password-form {})
         form-data (:data form)
         errors (validate-password-form form-data)]
-
-    ;; Mark all fields as touched
-    (app/write ::password-form
-               {:update-fn #(assoc % :touched #{:current_password :new_password :confirm_password})})
-
     (if (empty? errors)
-      (do
-        (change-password! (:current_password form-data)
-                          (:new_password form-data))
-        ;; Close modal after successful password change
-        (js/setTimeout #(app/write ::password-modal {:open? false}) 3000))
+      (change-password! (:new_password form-data))
       (app/write ::password-form {:update-fn #(assoc % :errors errors)}))))
 
 ;; ============================================================================

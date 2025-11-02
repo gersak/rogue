@@ -33,8 +33,8 @@
   "Profile settings tab content - username and person info"
   []
   (let [{form-data :data
-         :keys [errors touched saving?]} (app/read ::settings/profile-form nil)
-        loading? (app/read ::settings/loading? nil)]
+         :keys [errors touched saving?]} (app/read ::settings/profile-form)
+        loading? (app/read ::settings/loading?)]
     [:div.p-6
 
      ;; Constrained width container
@@ -248,11 +248,55 @@
 ;; Password Change Modal Component
 ;; ============================================================================
 
+;; ============================================================================
+;; Password Change Modal Component
+;; ============================================================================
+
+(defn requirement-row
+  "Individual password requirement row with checkmark/error state"
+  [{:keys [text ok? error?]}]
+  [:div.flex.items-center.gap-2.py-1
+   [:ty-icon
+    {:name (cond ok? "check-circle" error? "x-circle" :else "circle")
+     :size "sm"
+     :class (cond
+              ok? "ty-text-success"
+              error? "ty-text-danger"
+              :else "ty-text-")}]
+   [:span
+    {:class (cond
+              ok? "ty-text-success text-sm"
+              error? "ty-text-danger text-sm"
+              :else "ty-text- text-sm")}
+    text]])
+
+(defn password-requirements-list
+  "Real-time password requirements checklist with visual feedback - always visible"
+  []
+  (let [{form-data :data} (app/read ::settings/password-form)
+        {:keys [new_password confirm_password]} form-data
+        has-content? (not (empty? new_password))]
+    [:div.ty-bg-neutral-.border.ty-border-.rounded-lg.p-4.space-y-2
+     [:h4.ty-text+.font-semibold.text-sm.mb-2 "Password Requirements"]
+     (requirement-row {:text "Minimum 8 characters"
+                       :ok? (settings/has-min-length? new_password)
+                       :error? (and has-content? (not (settings/has-min-length? new_password)))})
+     (requirement-row {:text "At least 1 uppercase letter"
+                       :ok? (settings/has-uppercase? new_password)
+                       :error? (and has-content? (not (settings/has-uppercase? new_password)))})
+     (requirement-row {:text "At least 1 number"
+                       :ok? (settings/has-digit? new_password)
+                       :error? (and has-content? (not (settings/has-digit? new_password)))})
+     (requirement-row {:text "Passwords must match"
+                       :ok? (settings/passwords-match? new_password confirm_password)
+                       :error? (and (not (empty? confirm_password))
+                                    (not (settings/passwords-match? new_password confirm_password)))})]))
+
 (defn password-modal-content
   "Password change modal content"
   []
   (let [{:keys [errors touched saving? success?]
-         :as form-data} (app/read ::settings/password-form)]
+         form-data :data} (app/read ::settings/password-form)]
     [:div.ty-floating.rounded-lg.w-full.max-w-md
      ;; Header
      [:div.flex.items-center.justify-between.p-6.border-b.ty-border-
@@ -280,29 +324,15 @@
      [:div.p-6
       [:div.space-y-4
 
-       ;; Current Password
-       [:div
-        [:label.ty-text+.block.text-sm.font-medium.mb-2
-         "Current Password"]
-        [:ty-input
-         {:type "password"
-          :value (:current_password form-data "")
-          :disabled saving?
-          :placeholder "Enter current password"
-          :error (when (touched :current_password) (get errors :current_password))
-          :on {:input (settings/handle-password-field-change :current_password)}}]]
-
        ;; New Password
        [:div
         [:label.ty-text+.block.text-sm.font-medium.mb-2
-         "New Password"
-         [:span.ty-text-.text-xs.ml-2 "(minimum 8 characters)"]]
+         "New Password"]
         [:ty-input
          {:type "password"
           :value (:new_password form-data "")
           :disabled saving?
           :placeholder "Enter new password"
-          :error (when (touched :new_password) (get errors :new_password))
           :on {:input (settings/handle-password-field-change :new_password)}}]]
 
        ;; Confirm Password
@@ -314,22 +344,10 @@
           :value (:confirm_password form-data "")
           :disabled saving?
           :placeholder "Confirm new password"
-          :error (when (touched :confirm_password) (get errors :confirm_password))
           :on {:input (settings/handle-password-field-change :confirm_password)}}]]]
 
-      ;; Security tips
-      [:div.ty-bg-warning-.border.ty-border-warning.rounded-lg.p-4.mt-6
-       [:div.flex.items-start.gap-3
-        [:ty-icon.ty-text-warning++.mt-0.5
-         {:name "alert-triangle"
-          :size "sm"}]
-        [:div
-         [:h4.ty-text-warning++.font-semibold.mb-2 "Password Guidelines"]
-         [:ul.ty-text-warning.text-sm.space-y-1.list-disc.list-inside
-          [:li "Use at least 8 characters"]
-          [:li "Include uppercase and lowercase letters"]
-          [:li "Add numbers and special characters"]
-          [:li "Don't reuse passwords from other accounts"]]]]]]
+      ;; Password Requirements Checklist (always visible)
+      (password-requirements-list)]
 
      ;; Footer with action buttons
      [:div.flex.items-center.justify-end.gap-3.p-6.border-t.ty-border-
@@ -340,14 +358,14 @@
        "Cancel"]
       [:ty-button
        {:flavor "primary"
-        :disabled saving?
+        :disabled (or saving? (not (settings/password-requirements-met? form-data)))
         :on {:click settings/handle-password-submit}}
        (if saving? "Changing..." "Change Password")]]]))
 
 (defn password-modal
   "Password change modal component using ty-modal"
   []
-  (when (app/read ::settings/password-modal-open? nil)
+  (when (app/read ::settings/password-modal-open?)
     [:ty-modal
      {:open true
       :on {:close #(app/write ::settings/password-modal {:open? false})}}
@@ -449,7 +467,7 @@
 (defn settings-modal
   "User settings modal component using ty-modal"
   []
-  (let [show? (app/read ::settings/modal-open? nil)]
+  (let [show? (app/read ::settings/modal-open?)]
     (when show?
       (list
         ;; Main settings modal
