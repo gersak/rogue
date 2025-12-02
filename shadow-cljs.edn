@@ -1,5 +1,5 @@
 {:dev-http {8000 "public"}
- :nrepl {:port 7888}
+ ; :nrepl {:port 7888}
  :deps true
  :builds {:dev {:target :browser
                 :output-dir "public/js"

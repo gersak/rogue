@@ -144,7 +144,7 @@
        ;; Loaded state
        [:div.max-w-5xl.mx-auto.space-y-6
         ;; Two column layout for roles and groups
-        [:div.grid.grid-cols-2.gap-4
+        [:div.grid.grid-cols-1.gap-4
 
          ;; Roles Section
          [:div
@@ -156,7 +156,7 @@
             [:div.space-y-2
              (for [role roles]
                ^{:key (:euuid role)}
-               [:div.ty-elevated.p-4.rounded-lg
+               [:div.ty-floating.p-4.rounded-lg
                 [:div.flex.items-start.gap-3
                  [:ty-icon.ty-text-primary
                   {:name "award"
@@ -187,7 +187,7 @@
             [:div.space-y-2
              (for [group groups]
                ^{:key (:euuid group)}
-               [:div.ty-elevated.p-4.rounded-lg
+               [:div.ty-floating.p-4.rounded-lg
                 [:div.flex.items-start.gap-3
                  [:ty-icon.ty-text-primary
                   {:name "users"
@@ -209,7 +209,7 @@
              [:p.ty-text-.text-sm "No groups assigned"]])]]
 
         ;; Info message - spans full width below
-        [:div.ty-bg-info-.border.ty-border-info.rounded-lg.p-4
+        [:div.ty-bg-info-.border.ty-border-info.rounded-lg.p-4.ty-floating
          [:div.flex.items-start.gap-3
           [:ty-icon.ty-text-info++.mt-0.5
            {:name "info"
@@ -275,7 +275,7 @@
   []
   (let [{form-data :data} (app/read ::settings/password-form)
         {:keys [new_password confirm_password]} form-data
-        has-content? (not (empty? new_password))]
+        has-content? (not-empty new_password)]
     [:div.border.ty-border.rounded-lg.p-4.mt-8
      [:h4.ty-text+.font-semibold.text-sm.mb-2 "Password Requirements"]
      (requirement-row {:text "Minimum 8 characters"
@@ -289,13 +289,13 @@
                        :error? (and has-content? (not (settings/has-digit? new_password)))})
      (requirement-row {:text "Passwords must match"
                        :ok? (settings/passwords-match? new_password confirm_password)
-                       :error? (and (not (empty? confirm_password))
+                       :error? (and (not-empty confirm_password)
                                     (not (settings/passwords-match? new_password confirm_password)))})]))
 
 (defn password-modal-content
   "Password change modal content"
   []
-  (let [{:keys [errors touched saving? success?]
+  (let [{:keys [touched saving? success?]
          form-data :data} (app/read ::settings/password-form)]
     [:div.ty-floating.rounded-lg.max-w-md
      {:style {:width "360px"}}
@@ -358,8 +358,7 @@
         :on {:click #(app/write ::settings/password-modal {:open? false})}}
        "Cancel"]
       [:ty-button
-       {:flavor "primary"
-        :disabled (or saving? (not (settings/password-requirements-met? form-data)))
+       {:disabled (or saving? (not (settings/password-requirements-met? form-data)))
         :on {:click settings/handle-password-submit}}
        (if saving? "Changing..." "Change Password")]]]))
 
@@ -381,24 +380,23 @@
   []
   (let [active-tab (app/read ::settings/current-tab)
         profile-saving? (:saving? (app/read ::settings/profile-form))]
-    [:div.flex.items-center.justify-end.gap-3.p-6.border-t.ty-border-.flex-shrink-0
+    [:div.flex.items-center.justify-end.gap-3.py-6.px-12.border-t.ty-border-.flex-shrink-0
 
-     ;; Cancel button - always visible
+      ;; Save button - only on Profile tab
+     (when (= active-tab "profile")
+       [:ty-button
+        {:disabled profile-saving?
+         :on {:click (fn [e]
+                       (.preventDefault e)
+                       (settings/handle-profile-submit e))}}
+        (if profile-saving? "Saving..." "Save Profile")])
+
+      ;; Cancel button - always visible
      [:ty-button
       {:flavor "neutral"
        :disabled profile-saving?
        :on {:click on-close-settings}}
-      "Cancel"]
-
-     ;; Save button - only on Profile tab
-     (when (= active-tab "profile")
-       [:ty-button
-        {:flavor "primary"
-         :disabled profile-saving?
-         :on {:click (fn [e]
-                       (.preventDefault e)
-                       (settings/handle-profile-submit e))}}
-        (if profile-saving? "Saving..." "Save Profile")])]))
+      "Cancel"]]))
 
 (defn modal-content
   "Main modal content with ty-tabs component"
@@ -406,7 +404,7 @@
   (let [active-tab (app/read ::settings/current-tab)
         loading? (app/read ::settings/loading?)
         profile-success? (:success? (app/read ::settings/profile-form))]
-    [:div.ty-floating.rounded-lg.w-full.max-w-5xl.flex.flex-col
+    [:div.ty-elevated.rounded-lg.w-full.max-w-5xl.flex.flex-col
      {:style {:max-height "90vh"}}
      ;; Header - no close button
      [:div.flex.items-center.p-6.border-b.ty-border-.flex-shrink-0

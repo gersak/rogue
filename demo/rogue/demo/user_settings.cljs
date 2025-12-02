@@ -231,7 +231,7 @@
     :else nil))
 
 (defn validate-email [email]
-  (when (and (not (empty? email))
+  (when (and (seq email)
              (not (re-matches #"^[^\s@]+@[^\s@]+\.[^\s@]+$" email)))
     "Invalid email format"))
 
@@ -241,29 +241,34 @@
     (< (count password) 8) "Password must be at least 8 characters"
     :else nil))
 
-(defn has-min-length? [password]
+(defn has-min-length?
   "Check if password has minimum 8 characters"
-  (and (not (empty? password))
+  [password]
+  (and (not-empty password)
        (>= (count password) 8)))
 
-(defn has-uppercase? [password]
+(defn has-uppercase?
   "Check if password contains at least one uppercase letter"
-  (and (not (empty? password))
+  [password]
+  (and (not-empty password)
        (boolean (re-find #"[A-Z]" password))))
 
-(defn has-digit? [password]
+(defn has-digit?
   "Check if password contains at least one digit"
-  (and (not (empty? password))
+  [password]
+  (and (not-empty password)
        (boolean (re-find #"[0-9]" password))))
 
-(defn passwords-match? [password confirm-password]
+(defn passwords-match?
   "Check if new password and confirmation match"
-  (and (not (empty? password))
-       (not (empty? confirm-password))
+  [password confirm-password]
+  (and (not-empty password)
+       (not-empty confirm-password)
        (= password confirm-password)))
 
-(defn password-requirements-met? [form-data]
+(defn password-requirements-met?
   "Check if all password requirements are satisfied"
+  [form-data]
   (let [{:keys [new_password confirm_password]} form-data]
     (and (has-min-length? new_password)
          (has-uppercase? new_password)
@@ -276,8 +281,9 @@
                 {:username (validate-username (:username form-data))
                  :email (validate-email (:email form-data))})))
 
-(defn validate-password-form [form-data]
+(defn validate-password-form
   "Validate password form - simplified without current_password"
+  [form-data]
   (into {}
         (filter second
                 {:new_password (when (not (has-min-length? (:new_password form-data)))
@@ -360,5 +366,3 @@
   "Initialize user settings - fetch current user data."
   []
   (fetch-current-user!))
-
-
