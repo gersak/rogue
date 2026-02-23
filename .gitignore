@@ -5,3 +5,6 @@ public/js/
 .cpcache/
 .lsp/
 .shadow-cljs/
+.nrepl-port
+.claude/
+CLAUDE.md

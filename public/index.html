@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rogue OIDC Client - EYWA Authentication</title>
+
+    <!-- Ty Components CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gersak/ty/dist/ty.css">
+    <script src="https://cdn.jsdelivr.net/npm/@gersak/ty/dist/ty.js"></script>
+
+    <!-- Tailwind CSS for layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+        }
+
+        #app {
+            height: 100%;
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="app">
+        <!-- Application will be mounted here -->
+        <div style="display: flex; align-items: center; justify-content: center; height: 100vh;">
+            <p>Loading application...</p>
+        </div>
+    </div>
+
+    <!-- Load compiled ClojureScript -->
+    <script defer src="/js/main.js"></script>
+</body>
+
+</html>

@@ -1,11 +1,11 @@
-(ns rogue.demo.auth
+(ns rogue.demo.state.auth
   "Demo application authentication adapter.
-   
+
    This adapter bridges the callback-based rogue.auth.oidc library
    to the demo application's state management using multimethods."
   (:require [rogue.auth.jwt :as jwt]
             [rogue.auth.oidc :as oidc]
-            [rogue.demo.app :as app]
+            [rogue.demo.state :as state]
             [rogue.transport :as transport]))
 
 ;; ============================================================================
@@ -28,31 +28,31 @@
 ;; Read Methods - Query Auth State
 ;; ============================================================================
 
-(defmethod app/read ::user [_ _]
-  (get-in @app/state [:auth :user]))
+(defmethod state/read ::user [_ _]
+  (get-in @state/db [:auth :user]))
 
-(defmethod app/read ::token [_ _]
-  (get-in @app/state [:auth :token]))
+(defmethod state/read ::token [_ _]
+  (get-in @state/db [:auth :token]))
 
-(defmethod app/read ::access [_ _]
-  (get-in @app/state [:auth :access]))
+(defmethod state/read ::access [_ _]
+  (get-in @state/db [:auth :access]))
 
-(defmethod app/read ::authenticated? [_ _]
-  (get-in @app/state [:auth :authenticated]))
+(defmethod state/read ::authenticated? [_ _]
+  (get-in @state/db [:auth :authenticated]))
 
-(defmethod app/read ::loading? [_ _]
-  (get-in @app/state [:auth :loading]))
+(defmethod state/read ::loading? [_ _]
+  (get-in @state/db [:auth :loading]))
 
-(defmethod app/read ::error [_ _]
-  (get-in @app/state [:auth :error]))
+(defmethod state/read ::error [_ _]
+  (get-in @state/db [:auth :error]))
 
 ;; ============================================================================
 ;; Write Methods - Update Auth State
 ;; ============================================================================
 
-(defmethod app/write ::authenticated [_ {:keys [user token access]}]
+(defmethod state/write ::authenticated [_ {:keys [user token access]}]
   (transport/set-token! token)
-  (swap! app/state update :auth merge
+  (swap! state/db update :auth merge
          {:user user
           :token token
           :access access
@@ -60,16 +60,16 @@
           :loading false
           :error nil}))
 
-(defmethod app/write ::loading [_ {:keys [loading?]}]
-  (swap! app/state assoc-in [:auth :loading] loading?))
+(defmethod state/write ::loading [_ {:keys [loading?]}]
+  (swap! state/db assoc-in [:auth :loading] loading?))
 
-(defmethod app/write ::error [_ {:keys [error]}]
-  (swap! app/state update :auth merge
+(defmethod state/write ::error [_ {:keys [error]}]
+  (swap! state/db update :auth merge
          {:error error
           :loading false}))
 
-(defmethod app/write ::clear [_ _]
-  (swap! app/state assoc :auth
+(defmethod state/write ::clear [_ _]
+  (swap! state/db assoc :auth
          {:user nil
           :token nil
           :access nil
@@ -86,21 +86,21 @@
   {:on-authenticated
    (fn [user token access]
      (let [profile (jwt/extract-user-profile user)]
-       (app/write ::authenticated {:user profile
-                                   :token token
-                                   :access access})))
+       (state/write ::authenticated {:user profile
+                                     :token token
+                                     :access access})))
 
    :on-unauthenticated
    (fn []
-     (app/write ::clear {}))
+     (state/write ::clear {}))
 
    :on-loading
    (fn [loading?]
-     (app/write ::loading {:loading? loading?}))
+     (state/write ::loading {:loading? loading?}))
 
    :on-error
    (fn [error-msg]
-     (app/write ::error {:error error-msg}))})
+     (state/write ::error {:error error-msg}))})
 
 ;; ============================================================================
 ;; Public API
@@ -115,18 +115,18 @@
    This function configures OIDC with EYWA-specific defaults and connects
    the callbacks to the demo application state."
   [connection-url]
-  (swap! app/state assoc :url connection-url)
+  (swap! state/db assoc :url connection-url)
   (transport/set-endpoint! (str connection-url "/graphql"))
   (oidc/init!
-    {:authority-url connection-url
-     :client-id default-client-id
-     :scopes default-scopes
-     :extra-query-params {:audience default-audience}
-     :storage-type :memory
-     :automatic-silent-renew? true
-     :silent-request-timeout 2000
-     :enable-debug? false}
-    callbacks))
+   {:authority-url connection-url
+    :client-id default-client-id
+    :scopes default-scopes
+    :extra-query-params {:audience default-audience}
+    :storage-type :memory
+    :automatic-silent-renew? true
+    :silent-request-timeout 2000
+    :enable-debug? false}
+   callbacks))
 
 (defn signin!
   "Initiate sign-in flow"
@@ -147,47 +147,3 @@
   "Attempt to restore session from cookie"
   []
   (oidc/try-restore-session!))
-
-;; ============================================================================
-;; Convenience Functions (Optional)
-;; ============================================================================
-
-(defn authenticated?
-  "Check if user is currently authenticated"
-  []
-  (app/read ::authenticated? {}))
-
-(defn loading?
-  "Check if auth operation is in progress"
-  []
-  (app/read ::loading? {}))
-
-(defn get-user
-  "Get current user profile"
-  []
-  (app/read ::user {}))
-
-(defn get-token
-  "Get current user token"
-  []
-  (app/read ::token {}))
-
-(defn get-access
-  "Get current access control data"
-  []
-  (app/read ::access {}))
-
-(defn get-error
-  "Get current authentication error"
-  []
-  (app/read ::error {}))
-
-(defn set-loading!
-  "Set authentication loading state"
-  [loading?]
-  (app/write ::loading {:loading? loading?}))
-
-(defn set-error!
-  "Set authentication error"
-  [error]
-  (app/write ::error {:error error}))

@@ -1,15 +1,15 @@
-(ns rogue.demo.app
+(ns rogue.demo.state
   "Central application state atom and multimethod interface.
-   
+
    This namespace contains ONLY:
    - The global state atom
    - Read/write multimethod declarations
    - Debug helpers
-   
+
    Individual features implement read/write methods in their namespaces."
   (:refer-clojure :exclude [read]))
 
-(defonce state
+(defonce db
   (atom {:auth {:user nil
                 :token nil
                 :access nil
@@ -49,7 +49,15 @@
          :connections []
 
          :ui {:show-add-connection false
-              :theme "light"}}))
+              :theme "light"}
+
+         :iam/users {:items []
+                     :loading? false
+                     :loading-more? false
+                     :error nil
+                     :offset 0
+                     :limit 50
+                     :has-more? true}}))
 
 (defmulti read
   "Read from application state."
@@ -68,10 +76,10 @@
   (throw (ex-info (str "No write method for key: " key) {:key key})))
 
 (defn dump-state []
-  (js/console.log "App State:" (clj->js @state)))
+  (js/console.log "App State:" (clj->js @db)))
 
 (defn get-state []
-  @state)
+  @db)
 
 (when ^boolean goog.DEBUG
-  (set! js/window.appState state))
+  (set! js/window.appState db))

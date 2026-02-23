@@ -4,9 +4,9 @@
    This is a PURE UI namespace - all state and backend logic
    is in rogue.demo.user-settings namespace."
   (:require
-    [rogue.demo.app :as app]
-    [rogue.demo.auth :as auth]
-    [rogue.demo.user-settings :as settings]))
+   [rogue.demo.state :as state]
+   [rogue.demo.state.auth :as auth]
+   [rogue.demo.state.user-settings :as settings]))
 
 ;; ============================================================================
 ;; Event Handlers (delegates to settings namespace)
@@ -15,14 +15,14 @@
 (defn on-open-settings
   "Open settings modal and load user data"
   []
-  (let [user (auth/get-user)]
-    (app/write ::settings/modal {:open? true})
+  (let [user (state/read :rogue.demo.state.auth/user)]
+    (state/write ::settings/modal-open? {:open? true})
     (settings/init!)))
 
 (defn on-close-settings
   "Close settings modal and discard changes"
   []
-  (app/write ::settings/modal {:open? false})
+  (state/write ::settings/modal-open? {:open? false})
   (settings/reset-state!))
 
 ;; ============================================================================
@@ -33,8 +33,8 @@
   "Profile settings tab content - username and person info"
   []
   (let [{form-data :data
-         :keys [errors touched saving?]} (app/read ::settings/profile-form)
-        loading? (app/read ::settings/loading?)]
+         :keys [errors touched saving?]} (state/read ::settings/profile-form)
+        loading? (state/read ::settings/loading?)]
     [:div.p-6
 
      ;; Constrained width container
@@ -111,7 +111,7 @@
         [:ty-button
          {:flavor "secondary"
           :wide "true"
-          :on {:click (fn [_] (app/write ::settings/password-modal {:open? true}))}}
+          :on {:click (fn [_] (state/write ::settings/password-modal-open? {:open? true}))}}
          [:ty-icon {:name "lock"
                     :slot "start"
                     :size "sm"}]
@@ -130,10 +130,10 @@
   "Roles & Groups tab content - read-only display"
   []
   (let [{:keys [roles groups]
-         :as user} (app/read ::settings/user)
+         :as user} (state/read ::settings/user)
         roles (:roles user)
         groups (:groups user)
-        loading? (app/read ::settings/loading?)]
+        loading? (state/read ::settings/loading?)]
     [:div.p-6
 
      (if loading?
@@ -273,7 +273,7 @@
 (defn password-requirements-list
   "Real-time password requirements checklist with visual feedback - always visible"
   []
-  (let [{form-data :data} (app/read ::settings/password-form)
+  (let [{form-data :data} (state/read ::settings/password-form)
         {:keys [new_password confirm_password]} form-data
         has-content? (not-empty new_password)]
     [:div.border.ty-border.rounded-lg.p-4.mt-8
@@ -296,7 +296,7 @@
   "Password change modal content"
   []
   (let [{:keys [touched saving? success?]
-         form-data :data} (app/read ::settings/password-form)]
+         form-data :data} (state/read ::settings/password-form)]
     [:div.ty-floating.rounded-lg.max-w-md
      {:style {:width "360px"}}
      ;; Header
@@ -307,7 +307,7 @@
          :size "md"}]
        [:h2.ty-text++.text-xl.font-bold "Change Password"]]
       [:button.ty-text-.hover:ty-text.rounded.p-1
-       {:on {:click (fn [_] (app/write ::settings/password-modal {:open? false}))}}
+       {:on {:click (fn [_] (state/write ::settings/password-modal-open? {:open? false}))}}
        [:ty-icon {:name "x"
                   :size "sm"}]]]
 
@@ -355,7 +355,7 @@
       [:ty-button
        {:flavor "neutral"
         :disabled saving?
-        :on {:click #(app/write ::settings/password-modal {:open? false})}}
+        :on {:click #(state/write ::settings/password-modal-open? {:open? false})}}
        "Cancel"]
       [:ty-button
        {:disabled (or saving? (not (settings/password-requirements-met? form-data)))
@@ -365,10 +365,10 @@
 (defn password-modal
   "Password change modal component using ty-modal"
   []
-  (when (app/read ::settings/password-modal-open?)
+  (when (state/read ::settings/password-modal-open?)
     [:ty-modal
      {:open true
-      :on {:close #(app/write ::settings/password-modal {:open? false})}}
+      :on {:close #(state/write ::settings/password-modal-open? {:open? false})}}
      (password-modal-content)]))
 
 ;; ============================================================================
@@ -378,8 +378,8 @@
 (defn modal-footer
   "Modal footer with Save and Cancel buttons"
   []
-  (let [active-tab (app/read ::settings/current-tab)
-        profile-saving? (:saving? (app/read ::settings/profile-form))]
+  (let [active-tab (state/read ::settings/current-tab)
+        profile-saving? (:saving? (state/read ::settings/profile-form))]
     [:div.flex.items-center.justify-end.gap-3.py-6.px-12.border-t.ty-border-.flex-shrink-0
 
       ;; Save button - only on Profile tab
@@ -401,9 +401,9 @@
 (defn modal-content
   "Main modal content with ty-tabs component"
   []
-  (let [active-tab (app/read ::settings/current-tab)
-        loading? (app/read ::settings/loading?)
-        profile-success? (:success? (app/read ::settings/profile-form))]
+  (let [active-tab (state/read ::settings/current-tab)
+        loading? (state/read ::settings/loading?)
+        profile-success? (:success? (state/read ::settings/profile-form))]
     [:div.ty-elevated.rounded-lg.w-full.max-w-5xl.flex.flex-col
      {:style {:max-height "90vh"}}
      ;; Header - no close button
@@ -466,15 +466,15 @@
 (defn settings-modal
   "User settings modal component using ty-modal"
   []
-  (let [show? (app/read ::settings/modal-open?)]
+  (let [show? (state/read ::settings/modal-open?)]
     (when show?
       (list
         ;; Main settings modal
-        [:ty-modal
-         {:open true
-          :on {:close (fn [_] (on-close-settings))}}
-         (modal-content)]
+       [:ty-modal
+        {:open true
+         :on {:close (fn [_] (on-close-settings))}}
+        (modal-content)]
 
         ;; Password change modal (nested)
-        (password-modal)))))
+       (password-modal)))))
 

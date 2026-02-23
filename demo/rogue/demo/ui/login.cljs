@@ -1,10 +1,10 @@
 (ns rogue.demo.ui.login
   "Login page with connection selector"
-  (:require [rogue.demo.auth :as auth]
-            [rogue.demo.storage :as storage]
-            [rogue.demo.app :as app]
-            [rogue.demo.connections :as connections]
-            [rogue.demo.ui :as ui]))
+  (:require [rogue.demo.state :as state]
+            [rogue.demo.state.auth :as auth]
+            [rogue.demo.state.connections :as connections]
+            [rogue.demo.state.ui :as ui]
+            [rogue.demo.storage :as storage]))
 
 ;; ============================================================================
 ;; Event Handlers
@@ -15,7 +15,7 @@
   [id]
   (fn []
     (storage/select-connection! id)
-    (swap! app/state assoc :connections (storage/load-connections))))
+    (swap! state/db assoc :connections (storage/load-connections))))
 
 (defn on-login-click
   "Handle login button click"
@@ -35,8 +35,8 @@
         url (.-value url-input)]
     (when (and (seq name) (seq url))
       (storage/add-connection! name url)
-      (connections/set-connections! (storage/load-connections))
-      (ui/set-add-form-visible! false)
+      (state/write :rogue.demo.state.connections/set-all)  {:connections (storage/load-connections)}
+      (state/write :rogue.demo.state.ui/set-add-form-visible {:visible? false})
       ;; Clear form
       (set! (.-value name-input) "")
       (set! (.-value url-input) ""))))
@@ -46,12 +46,12 @@
   [id]
   (fn []
     (storage/remove-connection! id)
-    (connections/set-connections! (storage/load-connections))))
+    (state/write :rogue.demo.state.connections/set-all)  {:connections (storage/load-connections)}))
 
 (defn toggle-add-form
   "Toggle the add connection form"
   []
-  (ui/toggle-add-form!))
+  (state/write :rogue.demo.state.ui/toggle-add-form {}))
 
 ;; ============================================================================
 ;; Components
@@ -62,7 +62,7 @@
 (defn connection-list
   "List of saved connections - click to select"
   []
-  (let [connections (:connections @app/state)
+  (let [connections (:connections @state/db)
         selected-id (:id (storage/get-selected-connection))]
     [:div.space-y-3.max-h-80.overflow-y-auto.pr-1
      (if (empty? connections)
@@ -91,7 +91,7 @@
   "Modal for adding a new connection"
   []
   [:ty-modal
-   {:open (get-in @app/state [:ui :show-add-connection])
+   {:open (state/read :rogue.demo.state.ui/add-form-visible?)
     :on {:ty-modal-close toggle-add-form}}
    [:div.ty-elevated.rounded-lg.p-6.max-w-md
     [:h3.ty-text++.text-xl.font-bold.mb-4 "Add New Connection"]
@@ -128,7 +128,7 @@
   "Main login button"
   []
   (let [selected (storage/get-selected-connection)
-        loading? (auth/loading?)]
+        loading? (state/read :rogue.demo.state.auth/loading?)]
     [:div.mt-6.flex.grow
      [:ty-button.flex.grow
       {:flavor "primary"
@@ -148,7 +148,7 @@
 (defn error-message
   "Display error message if present"
   []
-  (when-let [error (auth/get-error)]
+  (when-let [error (state/read :rogue.demo.state.auth/error)]
     [:div.ty-bg-danger-.ty-border-danger.border.rounded-lg.p-4.mb-4.flex.items-start.gap-3
      [:ty-icon.ty-text-danger++.mt-0.5
       {:name "alert-circle"

@@ -1,17 +1,20 @@
 (ns rogue.demo.core
   "Main application entry point for demo app"
   (:require
-    [clojure.string :as str]
-    [replicant.dom :as r]
-    [rogue.demo.app :as app]
-    [rogue.demo.auth :as auth]
-    [rogue.demo.connections :as connections]
-    [rogue.demo.storage :as storage]
-    [rogue.demo.ui.app :as ui-app]
-    [rogue.demo.ui.icons :as icons]
-    [rogue.demo.ui.login :as login]
-    [rogue.transport :as transport]
-    [ty.router :as router]))
+   [clojure.string :as str]
+   [replicant.dom :as r]
+   [rogue.demo.state :as state]
+   [rogue.demo.state.auth :as auth]
+   [rogue.demo.state.connections :as connections]
+   [rogue.demo.state.iam.users :as iam-users]
+   [rogue.demo.state.navigation :as nav]
+   [rogue.demo.state.routes :as routes]
+   [rogue.demo.storage :as storage]
+   [rogue.demo.ui.app :as ui-app]
+   [rogue.demo.ui.icons :as icons]
+   [rogue.demo.ui.login :as login]
+   [rogue.transport :as transport]
+   [ty.router :as router]))
 
 (goog-define ROUTER_BASE "")
 
@@ -37,15 +40,15 @@
                      (js/console.log "✅ OAuth callback successful!")
                      (js/console.log "State updated, redirecting to home...")
                      ;; Redirect to root
-                     (router/navigate! ::router/root)))
+                     (router/navigate! ::routes/root)))
             (.catch (fn [error]
                       (js/console.error "❌ OAuth callback error:" error)
                       (js/console.error "Error details:" (.-message error))
-                      (app/write ::auth/error {:error (str "Authentication failed: " (.-message error))})))))
+                      (state/write :rogue.demo.state.auth/error {:error (str "Authentication failed: " (.-message error))})))))
       (do
         (js/console.error "❌ No selected connection found!")
-        (auth/set-loading! false)
-        (app/write ::auth/error {:error "No connection configured. Please select a backend."})))))
+        (state/write :rogue.demo.state.auth/loading {:loading? false})
+        (state/write :rogue.demo.state.auth/error {:error "No connection configured. Please select a backend."})))))
 
 ;; ============================================================================
 ;; Rendering
@@ -56,10 +59,10 @@
   []
   (cond
     ;; If authenticated, show main app
-    (auth/authenticated?) (ui-app/main-app)
+    (state/read :rogue.demo.state.auth/authenticated?) (ui-app/main-app)
 
     ;; If loading, show loading screen
-    (auth/loading?) (login/loading-screen)
+    (state/read :rogue.demo.state.auth/loading?) (login/loading-screen)
 
     ;; Otherwise show login page
     :else (login/login-page)))
@@ -80,12 +83,12 @@
 
   ;; Load connections from localStorage into state
   (let [connections (storage/load-connections)]
-    (connections/set-connections! connections)
+    (state/write ::connections/set-all {:connections connections})
 
     ;; Ensure at least one connection exists
     (when (empty? connections)
       (storage/ensure-default-connection!)
-      (connections/set-connections! (storage/load-connections))))
+      (state/write ::connections/set-all {:connections (storage/load-connections)})))
 
   ;; If we have a selected connection, try to restore session
   (when-let [conn (storage/get-selected-connection)]
@@ -97,8 +100,8 @@
   "Main initialization function called by shadow-cljs"
   (js/console.log "🚀 Initializing Rogue OIDC Client...")
 
-;; Setup single watch for entire app state
-  (add-watch app/state ::app-watch
+  ;; Setup single watch for entire app state
+  (add-watch state/db ::app-watch
              (fn [_ _ _ _]
                (mount!)))
 
@@ -113,11 +116,22 @@
     (= js/window.location.pathname "/silent-callback")
     (handle-oauth-callback!)
     ;;
-    (auth/authenticated?)
+    (state/read :rogue.demo.state.auth/authenticated?)
     nil
     ;;
     :else (init-auth!))
 
+  ;; Initialize router
   (router/init! (when-not (str/blank? ROUTER_BASE) ROUTER_BASE))
+
+  ;; Watch router for changes and sync with navigation state
+  (add-watch router/*router* ::nav-sync
+             (fn [_ _ _ _]
+               (when-let [current (routes/current-route)]
+                 (state/write ::nav/active-route current))))
+
+  ;; Sync initial route
+  (when-let [current (routes/current-route)]
+    (state/write ::nav/active-route current))
   ;;
   (mount!))
